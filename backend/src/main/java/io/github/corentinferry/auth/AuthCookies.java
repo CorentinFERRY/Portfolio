@@ -26,12 +26,23 @@ public final class AuthCookies {
 	 * it off cross-site requests; Max-Age makes it die with the token.
 	 */
 	public static ResponseCookie authCookie(String token, Duration maxAge) {
-		return ResponseCookie.from(AUTH_COOKIE_NAME, token)
+		return authCookieBuilder(token).maxAge(maxAge).build();
+	}
+
+	/**
+	 * Deletes the auth cookie: the browser drops it only if name, Path and
+	 * Domain match the issued one, and ignores a __Host- cookie without Secure,
+	 * so both cookies come from the same builder.
+	 */
+	public static ResponseCookie clearedAuthCookie() {
+		return authCookieBuilder("").maxAge(Duration.ZERO).build();
+	}
+
+	private static ResponseCookie.ResponseCookieBuilder authCookieBuilder(String value) {
+		return ResponseCookie.from(AUTH_COOKIE_NAME, value)
 				.httpOnly(true)
 				.secure(true)
 				.sameSite("Strict")
-				.path("/")
-				.maxAge(maxAge)
-				.build();
+				.path("/");
 	}
 }

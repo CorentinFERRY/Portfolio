@@ -7,12 +7,16 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Instant;
+import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Talks to a real server the way the browser does: raw Set-Cookie headers,
@@ -24,6 +28,7 @@ final class AuthHttp {
 	static final String LOGIN = "/api/auth/login";
 	static final String CSRF = "/api/auth/csrf";
 	static final String ME = "/api/auth/me";
+	static final String LOGOUT = "/api/auth/logout";
 	static final String CSRF_HEADER = "X-XSRF-TOKEN";
 	static final String JSON = "application/json";
 
@@ -40,6 +45,13 @@ final class AuthHttp {
 		HttpResponse<String> response = send(HttpRequest.newBuilder(uri(CSRF)).GET());
 		return setCookie(response, AuthCookies.CSRF_COOKIE_NAME)
 				.map(AuthHttp::cookieValue)
+				.orElseThrow(() -> new AssertionError("no CSRF cookie from " + CSRF + ": " + response.headers()));
+	}
+
+	/** The raw Set-Cookie header of a fresh CSRF cookie, attributes included. */
+	String csrfSetCookie() throws IOException, InterruptedException {
+		HttpResponse<String> response = send(HttpRequest.newBuilder(uri(CSRF)).GET());
+		return setCookie(response, AuthCookies.CSRF_COOKIE_NAME)
 				.orElseThrow(() -> new AssertionError("no CSRF cookie from " + CSRF + ": " + response.headers()));
 	}
 
@@ -73,6 +85,36 @@ final class AuthHttp {
 			request.header(CSRF_HEADER, csrfHeader);
 		}
 		return send(request);
+	}
+
+	/**
+	 * A POST without body or content type that sends exactly the given cookies,
+	 * as a browser jar would, and the given CSRF header; a null header is not
+	 * sent, and no cookie means no Cookie header.
+	 */
+	HttpResponse<String> postWithCookies(String path, String csrfHeader, String... cookies)
+			throws IOException, InterruptedException {
+		HttpRequest.Builder request = HttpRequest.newBuilder(uri(path)).POST(HttpRequest.BodyPublishers.noBody());
+		if (cookies.length > 0) {
+			request.header("Cookie", String.join("; ", cookies));
+		}
+		if (csrfHeader != null) {
+			request.header(CSRF_HEADER, csrfHeader);
+		}
+		return send(request);
+	}
+
+	HttpResponse<String> get(String path, String... cookies) throws IOException, InterruptedException {
+		HttpRequest.Builder request = HttpRequest.newBuilder(uri(path)).GET();
+		if (cookies.length > 0) {
+			request.header("Cookie", String.join("; ", cookies));
+		}
+		return send(request);
+	}
+
+	/** One name=value pair of a Cookie request header. */
+	static String cookie(String name, String value) {
+		return name + "=" + value;
 	}
 
 	HttpResponse<String> getWithAuthCookie(String path, String token) throws IOException, InterruptedException {
@@ -110,6 +152,27 @@ final class AuthHttp {
 		return Arrays.stream(parts, 1, parts.length)
 				.map(part -> part.trim().toLowerCase(Locale.ROOT))
 				.toList();
+	}
+
+	/**
+	 * Attributes without Max-Age and Expires, the only ones a clearing cookie
+	 * may change: the browser deletes a cookie only when name, Path and Domain
+	 * match, and a __Host- cookie it would reject is not deleted at all.
+	 */
+	static Set<String> attributesWithoutLifetime(String setCookie) {
+		return attributes(setCookie).stream()
+				.filter(attribute -> !attribute.startsWith("max-age=") && !attribute.startsWith("expires="))
+				.collect(Collectors.toSet());
+	}
+
+	/** The Expires attribute, if any, as an instant. */
+	static Optional<Instant> expires(String setCookie) {
+		String[] parts = setCookie.split(";");
+		return Arrays.stream(parts, 1, parts.length)
+				.map(String::trim)
+				.filter(part -> part.toLowerCase(Locale.ROOT).startsWith("expires="))
+				.findFirst()
+				.map(part -> Instant.from(DateTimeFormatter.RFC_1123_DATE_TIME.parse(part.substring("expires=".length()))));
 	}
 
 	static Map<?, ?> json(String body) {

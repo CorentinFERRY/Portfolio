@@ -22,6 +22,7 @@ import org.springframework.security.web.authentication.AuthenticationEntryPointF
 import org.springframework.security.web.authentication.DelegatingAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.Http403ForbiddenEntryPoint;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
@@ -51,8 +52,8 @@ public class SecurityConfig {
 			"default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
 	@Bean
-	SecurityFilterChain securityFilterChain(HttpSecurity http, CorsProperties corsProperties, JwtDecoder jwtDecoder)
-			throws Exception {
+	SecurityFilterChain securityFilterChain(HttpSecurity http, CorsProperties corsProperties, JwtDecoder jwtDecoder,
+			CsrfTokenRepository csrfTokenRepository) throws Exception {
 		// One matcher for both the cookie resolver and the authorization rule, so
 		// the paths that read the cookie and the paths that require it cannot drift.
 		RequestMatcher protectedPaths = new OrRequestMatcher(
@@ -70,7 +71,7 @@ public class SecurityConfig {
 				// drops the XOR masking, which only matters for a token rendered in a
 				// response body: this token never is, it travels in a cookie only.
 				.csrf(csrf -> csrf
-						.csrfTokenRepository(csrfTokenRepository())
+						.csrfTokenRepository(csrfTokenRepository)
 						.csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
 				.sessionManagement(session -> session
 						.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -104,6 +105,10 @@ public class SecurityConfig {
 						// Public but not exempt from CSRF: a foreign page must not be
 						// able to log the browser in (login CSRF).
 						.requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+						// Public too, so that a browser holding an expired or forged
+						// cookie can still log out; CSRF stops a foreign page from
+						// logging the admin out.
+						.requestMatchers(HttpMethod.POST, "/api/auth/logout").permitAll()
 						.requestMatchers(protectedPaths).authenticated()
 						.anyRequest().denyAll())
 				.build();
@@ -133,8 +138,11 @@ public class SecurityConfig {
 	 * Secure is forced even behind a proxy terminating TLS, where
 	 * request.isSecure() would be false. The __Host- prefix makes the browser
 	 * require Secure, Path=/ and no Domain, so a sibling site cannot plant it.
+	 * A bean so that the login and logout can rotate the token; it is still
+	 * passed to csrf() explicitly, Spring Security adopts no such bean by itself.
 	 */
-	private static CookieCsrfTokenRepository csrfTokenRepository() {
+	@Bean
+	CsrfTokenRepository csrfTokenRepository() {
 		CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
 		repository.setCookieName(AuthCookies.CSRF_COOKIE_NAME);
 		repository.setCookieCustomizer(cookie -> cookie.secure(true).sameSite("Strict").path("/"));
