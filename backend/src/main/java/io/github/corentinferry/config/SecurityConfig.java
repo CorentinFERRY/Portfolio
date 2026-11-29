@@ -74,6 +74,11 @@ public class SecurityConfig {
 						.csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
 				.sessionManagement(session -> session
 						.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+				// Spring Security enables logout by default: its filter answers
+				// POST /logout before authorization, a route outside the default
+				// denial, and is a second logout that clears the CSRF cookie but
+				// not the auth cookie. Logging out is the controller's job.
+				.logout(logout -> logout.disable())
 				.headers(headers -> headers
 						.contentSecurityPolicy(csp -> csp.policyDirectives(API_CONTENT_SECURITY_POLICY))
 						.referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER))
