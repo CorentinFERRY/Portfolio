@@ -9,3 +9,9 @@ github:
   read-timeout: 5000
   cache-ttl-ms: 300000
   cache-maximum-size: 100
+portfolio:
+  auth:
+    # Fake values for tests only: the hash matches no password, the secret signs nothing real.
+    admin-username: test-admin
+    admin-password-hash: '$2y$12$testOnlyFakeHashThatMatchesNoPasswordAtAll...........'
+    jwt-secret: dGVzdC1vbmx5LWp3dC1zZWNyZXQtbm90LWEtcmVhbCE=

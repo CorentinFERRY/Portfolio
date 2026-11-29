@@ -25,3 +25,8 @@ github:
 portfolio:
   cors:
     allowed-origins: ${PORTFOLIO_CORS_ALLOWED_ORIGINS:}
+  auth:
+    admin-username: ${PORTFOLIO_ADMIN_USERNAME:}
+    admin-password-hash: ${PORTFOLIO_ADMIN_PASSWORD_HASH:}
+    jwt-secret: ${PORTFOLIO_AUTH_JWT_SECRET:}
+    token-ttl-minutes: ${PORTFOLIO_AUTH_TOKEN_TTL_MINUTES:30}
