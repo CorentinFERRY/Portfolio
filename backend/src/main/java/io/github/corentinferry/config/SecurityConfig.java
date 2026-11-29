@@ -1,6 +1,7 @@
 package io.github.corentinferry.config;
 
 import io.github.corentinferry.auth.AuthCookieTokenResolver;
+import io.github.corentinferry.auth.AuthCookies;
 import io.github.corentinferry.auth.GenericUnauthorizedEntryPoint;
 import jakarta.servlet.DispatcherType;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -20,6 +21,8 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AuthenticationEntryPointFailureHandler;
 import org.springframework.security.web.authentication.DelegatingAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.Http403ForbiddenEntryPoint;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
@@ -61,6 +64,14 @@ public class SecurityConfig {
 				// Security would otherwise also apply a bean found by name or type,
 				// and removing this line would not remove CORS.
 				.cors(cors -> cors.configurationSource(corsConfigurationSource(corsProperties.allowedOrigins())))
+				// Not spa(): its handler loads the token on every request, so every
+				// response would set the cookie. The plain handler loads it only when
+				// read, and accepts the raw token that axios sends in the header. It
+				// drops the XOR masking, which only matters for a token rendered in a
+				// response body: this token never is, it travels in a cookie only.
+				.csrf(csrf -> csrf
+						.csrfTokenRepository(csrfTokenRepository())
+						.csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
 				.sessionManagement(session -> session
 						.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.headers(headers -> headers
@@ -84,6 +95,7 @@ public class SecurityConfig {
 						.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/health").permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/projects").permitAll()
+						.requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
 						.requestMatchers(protectedPaths).authenticated()
 						.anyRequest().denyAll())
 				.build();
@@ -105,6 +117,20 @@ public class SecurityConfig {
 		filter.setAuthenticationEntryPoint(unauthorized);
 		filter.setAuthenticationFailureHandler(new AuthenticationEntryPointFailureHandler(unauthorized));
 		return filter;
+	}
+
+	/**
+	 * The CSRF token lives in a cookie, not in a session, since the API is
+	 * stateless. The customizer runs after the repository's own settings, so
+	 * Secure is forced even behind a proxy terminating TLS, where
+	 * request.isSecure() would be false. The __Host- prefix makes the browser
+	 * require Secure, Path=/ and no Domain, so a sibling site cannot plant it.
+	 */
+	private static CookieCsrfTokenRepository csrfTokenRepository() {
+		CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+		repository.setCookieName(AuthCookies.CSRF_COOKIE_NAME);
+		repository.setCookieCustomizer(cookie -> cookie.secure(true).sameSite("Strict").path("/"));
+		return repository;
 	}
 
 	private static CorsConfigurationSource corsConfigurationSource(List<String> allowedOrigins) {
