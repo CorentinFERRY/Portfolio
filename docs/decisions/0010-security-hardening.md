@@ -148,7 +148,8 @@ no-referrer`, `X-Content-Type-Options: nosniff` and `X-Frame-Options: DENY`.
 the inline styles injected by HMR, stays reserved to dev.
 
 The document CSP is
-`default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`.
+`default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
+(`base-uri` and `form-action` were `'self'` in slice 8, see below).
 Each directive:
 
 - `default-src 'self'`: the fallback for any fetch directive not listed. The
@@ -168,14 +169,14 @@ Each directive:
   through the proxy, and never the GitHub API. In dev it also covers the HMR
   WebSocket (checked manually by the owner).
 - `object-src 'none'`: no plugin content.
-- `base-uri 'self'`: a `<base>` element cannot point relative URLs to another
-  origin.
-- `form-action 'self'`: a form can only submit to the application's own
-  origin.
-- `POINT OUVERT` on `base-uri` and `form-action`: `'self'` was chosen in
-  anticipation of a login form on the same origin (slice 9). Today the page
-  has neither `<base>` nor `<form>`, so `'none'` would have the same effect
-  and would be stricter. To revisit in slice 9.
+- `base-uri 'none'`: the page has no `<base>` element, so none is allowed.
+- `form-action 'none'`: no form may submit by navigation. The login form of
+  slice 9 has no `action` attribute and is submitted by script, which this
+  directive does not restrict.
+- Handled in slice 9 (was `POINT OUVERT`): slice 8 chose `'self'` for
+  `base-uri` and `form-action` in anticipation of a login form on the same
+  origin. Slice 9 submits that form by script, so both directives are now
+  `'none'`, the stricter value, see `0012-admin-authentication.md`.
 - `frame-ancestors 'none'`: no page may frame the application.
 
 The fetch directives equal to the `default-src` fallback are written out so
@@ -220,8 +221,9 @@ forbids `document.write`, `setHTMLUnsafe`, `createContextualFragment` and
 
 ### Open points
 
-- `POINT OUVERT`: `base-uri 'self'` and `form-action 'self'` in the document
-  CSP, to revisit in slice 9 (see "Document CSP").
+- Handled in slice 9 (was `POINT OUVERT`): `base-uri` and `form-action` of
+  the document CSP are now `'none'` (see "Document CSP" and
+  `0012-admin-authentication.md`).
 - Handled in slice 8b (was `POINT OUVERT`): `CachingGithubApiClient` made a
   blocking call on `commonPool`, reachable from the public endpoint. Loads now
   run on a dedicated bounded executor and the wait is bounded, see
@@ -254,8 +256,13 @@ forbids `document.write`, `setHTMLUnsafe`, `createContextualFragment` and
 - The document has a strict CSP in dev and preview. Any external resource,
   inline script or inline style needs a deliberate change of
   `security-headers.ts`, caught by the tests.
-- Slice 9 must revisit `allowCredentials`, `changeOrigin`, `base-uri` and
-  `form-action` in the document CSP, and 401/404 tests.
+- Handled in slice 9 (was "Slice 9 must revisit"), see
+  `0012-admin-authentication.md`: `allowCredentials` stays `false`, with
+  CORS unchanged ("CORS, headers, session and logs of the auth routes",
+  `AuthCorsConfigTest`); `changeOrigin` stays off, guarded by
+  `vite-proxy.spec.ts` ("Frontend (note k)"); `base-uri` and `form-action`
+  are `'none'` in the document CSP ("Document CSP" above and note k); 401
+  and 404 are tested (`AuthMeSecurityTest`, `AdminPathSecurityTest`).
   Slice 13 must copy `DOCUMENT_CSP` and provide HTTPS in production, with
   HSTS, on which the `Secure` cookie of slice 9 depends. Slice 8b handled
   the blocking call on `commonPool` (see `0011-github-load-executor.md`).

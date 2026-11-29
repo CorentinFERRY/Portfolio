@@ -1,14 +1,16 @@
 # 0012 - Admin authentication
 
 Date: 2026-11-29
-Status: Accepted (groups B and C of slice 9; groups D and E complete this note)
+Status: Accepted (groups B, C and D of slice 9; group E completes this note)
 
 ## Context
 
 Slice 9 lets the single admin sign in. Group B verifies the JWT that the
 browser sends back in the `__Host-portfolio_auth` cookie. Group C issues that
 cookie (login), protects state-changing requests with a CSRF cookie, adds the
-logout and rotates the CSRF token.
+logout and rotates the CSRF token. Group D adds the frontend side: the
+document CSP, a guard on the dev proxy, the auth service and the login form
+(note k).
 
 Findings use the classification of ADR 0010 (`OBSERVE`, `DEDUIT`, `LIMITE`,
 `POINT OUVERT`). Observations come from the Spring Security 7.1.1 and Spring
@@ -291,6 +293,119 @@ and `DefaultLogoutDisabledTest#defaultLogoutWithValidCsrfIsDeniedLikeAnUnknownRo
 - Logout Q3: the CSRF repository is a bean, passed explicitly to `csrf()`.
 - Logout Q4: the token still valid after a logout is characterized (see
   limits).
+
+### Frontend (note k)
+
+Tests are cited as file and test name.
+
+Document CSP:
+
+- `base-uri` and `form-action` are `'none'` in the document CSP, dev and
+  preview, which closes the open point of ADR 0010. The exact policy string
+  is checked (`vite-security-headers.spec.ts`, "serves the production
+  document csp from vite preview" and "serves the dev document csp from vite
+  dev server"). The login form has no `action` attribute and is submitted by
+  script, so `form-action 'none'` blocks nothing (`LoginForm.spec.ts`, "has
+  no action attribute, so form-action none blocks nothing" and "prevents the
+  native submission").
+
+Dev proxy guard (`vite-proxy.spec.ts`), on the resolved dev and preview
+configurations:
+
+- No `changeOrigin` ("never enables changeOrigin"). The risk is described in
+  the proxy section of ADR 0010: with the backend's `Host`, the login and
+  logout POSTs would become cross-origin and be refused (`DEDUIT`: from the
+  Vite source, which rewrites `Host` when `changeOrigin` is set, and from the
+  CORS configuration, `GET` only; never run with `changeOrigin` enabled.
+  `AuthCorsConfigTest` only covers preflights and a `GET`, sent directly to
+  the backend).
+- No string shorthand ("never uses the string shorthand, which Vite expands
+  with changeOrigin: true"): Vite turns `'/api': '<target>'` into an entry
+  with `changeOrigin: true` (`OBSERVE`, `proxyMiddleware` in the Vite 8.4
+  source).
+- No `cookieDomainRewrite` and no `cookiePathRewrite` ("never rewrites the
+  domain or the path of cookies"): a Domain, or a Path other than `/`, makes
+  the browser reject a `__Host-` cookie.
+- `/api` is proxied by both servers ("proxies /api from both servers"), so
+  the other checks never pass on an empty proxy.
+
+Auth service (`services/auth.ts`, tested by `auth.spec.ts` with the real
+axios and a fake `XMLHttpRequest`, because axios adds the CSRF header inside
+its xhr adapter):
+
+- A dedicated axios instance, so the CSRF settings apply to the auth routes
+  only. `xsrfCookieName` is `__Host-XSRF-TOKEN`, since axios reads
+  `XSRF-TOKEN` by default ("sends X-XSRF-TOKEN from the __Host-XSRF-TOKEN
+  cookie, not from XSRF-TOKEN"). axios sends the header on same-origin
+  requests only.
+- `xsrfHeaderName` is set to `X-XSRF-TOKEN`, the axios default (`OBSERVE`,
+  axios 1.21.1). Removing it is an equivalent mutation, not run; the setting
+  stays explicit as the contract with the backend.
+- `login` and `logout` fetch a CSRF token first, then post, then fetch a new
+  token after a success, because the backend clears it ("fetches a csrf
+  token, posts the credentials as json, then fetches a new token", "leaves a
+  fresh csrf cookie after the backend cleared it on login", and the same two
+  tests for the logout). No new token after a 401, which leaves the token
+  valid ("rejects a 401 invalid_credentials with InvalidCredentialsError and
+  keeps the token"). If the fetch that follows a success fails, the action
+  still resolves: the admin is signed in or out, and the next action fetches
+  a token first ("resolves when the login succeeds but the next csrf fetch
+  fails", "resolves when the logout succeeds but the next csrf fetch fails").
+- Two typed errors: `InvalidCredentialsError` for any 401 on login,
+  `AuthUnavailableError` for everything else (400, 403, 5xx, network, invalid
+  body). They keep no response, no axios error and no `cause`; a sentinel in
+  the server body appears neither in the message, nor in `JSON.stringify`,
+  nor in the cause ("keeps no server detail and no credential in
+  InvalidCredentialsError", and the "rejects with the generic error on ..."
+  cases of each function).
+- `me` returns `{ username }` only, or `null` on a 401 ("returns only the
+  username of the signed-in admin", "returns null when signed out (401)").
+- No `localStorage` or `sessionStorage` ("never touches localStorage or
+  sessionStorage during the whole flow").
+
+Login form (`components/LoginForm.vue`, tested by `LoginForm.spec.ts`, which
+mocks the service and only knows its typed errors):
+
+- The component keeps an error code, not a text, and renders one of two
+  fixed messages by interpolation: "Identifiants incorrects" for
+  `InvalidCredentialsError`, "Une erreur est survenue, réessayez" for any
+  other error. The message never names a field, and no server or error text
+  is rendered ("shows the single generic message on InvalidCredentialsError",
+  "never names the username or the password in the message", "shows the
+  distinct generic message on AuthUnavailableError", "shows the distinct
+  generic message, never the error text, on an unexpected error"). One end
+  to end test runs the real service with a sentinel in a 401 and a 500 ("never
+  renders the server text of a 401 or a 500").
+- The message is in a `role="alert"` element, present only after an error
+  ("shows the message in a role alert element only after an error").
+- The password field is `type="password"`; the fields declare
+  `autocomplete` `username` and `current-password` and have labels linked by
+  `for` and `id` ("masks the password and declares it as the current
+  password", "declares the username field for password managers", "links a
+  label to the username field by for and id", "links a label to the password
+  field by for and id").
+- The button is disabled while the request is pending, a second submit does
+  not call `login` again, and the button is enabled again after an error,
+  since `pending` is reset in a `finally` ("disables the button while the
+  request is pending and enables it after", "does not call login a second
+  time when submitted again while pending", "enables the button again after
+  InvalidCredentialsError", "enables the button again after
+  AuthUnavailableError").
+
+Limits of the frontend:
+
+- `LIMITE`: no `timeout` on the axios calls of the frontend, neither the auth
+  instance nor the call of `services/projects.ts`. A silent backend leaves
+  the promise pending and the login button disabled.
+- `LIMITE`: `LoginForm.vue` is not mounted anywhere until the router slice;
+  it is tested as a component only.
+- `LIMITE`: the fake `XMLHttpRequest` is duplicated in `auth.spec.ts` and
+  `LoginForm.spec.ts`. It reads the test's response handler when it answers,
+  not when the request is sent, so a request left pending by a failing test
+  would be answered during the next test. All requests are awaited today, and
+  every mutation of the auth service failed exactly the predicted tests. To
+  fix when the fake is shared: capture the handler at send time and fail the
+  `afterEach` if a request is still pending.
 
 ## Deviations from the RFCs
 
