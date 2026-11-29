@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
-import java.util.concurrent.ForkJoinPool;
 
 public class CachingGithubApiClient implements GithubApiClient {
 
@@ -19,10 +18,10 @@ public class CachingGithubApiClient implements GithubApiClient {
 	private final GithubProperties properties;
 	private final AsyncCache<String, List<GithubRepository>> cache;
 
-	public CachingGithubApiClient(GithubApiClient delegate, GithubProperties properties) {
-		this(delegate, properties, Ticker.systemTicker(), ForkJoinPool.commonPool());
-	}
-
+	/**
+	 * The executor runs the loads; there is deliberately no default, so no caller
+	 * can fall back to ForkJoinPool.commonPool().
+	 */
 	public CachingGithubApiClient(GithubApiClient delegate, GithubProperties properties,
 			Ticker ticker, Executor executor) {
 		this.delegate = delegate;
