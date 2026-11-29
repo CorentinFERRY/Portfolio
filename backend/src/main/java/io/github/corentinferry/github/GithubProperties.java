@@ -67,6 +67,13 @@ public class GithubProperties {
 		if (token == null || token.isBlank()) {
 			throw new IllegalStateException("github.token is required");
 		}
+		// HttpURLConnection treats a zero timeout as infinite, which would leave a load without any HTTP bound.
+		if (connectTimeout <= 0) {
+			throw new IllegalStateException("github.connect-timeout must be positive");
+		}
+		if (readTimeout <= 0) {
+			throw new IllegalStateException("github.read-timeout must be positive");
+		}
 		if (cacheTtlMs <= 0) {
 			throw new IllegalStateException("github.cache-ttl-ms must be positive");
 		}
