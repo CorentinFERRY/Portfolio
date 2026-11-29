@@ -48,6 +48,11 @@ final class AuthHttp {
 				.orElseThrow(() -> new AssertionError("no CSRF cookie from " + CSRF + ": " + response.headers()));
 	}
 
+	/** The whole response of GET /api/auth/csrf. */
+	HttpResponse<String> csrfResponse() throws IOException, InterruptedException {
+		return send(HttpRequest.newBuilder(uri(CSRF)).GET());
+	}
+
 	/** The raw Set-Cookie header of a fresh CSRF cookie, attributes included. */
 	String csrfSetCookie() throws IOException, InterruptedException {
 		HttpResponse<String> response = send(HttpRequest.newBuilder(uri(CSRF)).GET());
