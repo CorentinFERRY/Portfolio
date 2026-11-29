@@ -222,9 +222,10 @@ forbids `document.write`, `setHTMLUnsafe`, `createContextualFragment` and
 
 - `POINT OUVERT`: `base-uri 'self'` and `form-action 'self'` in the document
   CSP, to revisit in slice 9 (see "Document CSP").
-- `POINT OUVERT`: `CachingGithubApiClient` makes a blocking call on
-  `commonPool`, reachable from the public endpoint. Not handled in slice 8; it
-  moves to slice 8b "Resilience", to be done before slice 13.
+- Handled in slice 8b (was `POINT OUVERT`): `CachingGithubApiClient` made a
+  blocking call on `commonPool`, reachable from the public endpoint. Loads now
+  run on a dedicated bounded executor and the wait is bounded, see
+  `0011-github-load-executor.md`.
 - `POINT OUVERT`: HTTPS in production (slice 13). No code in slice 8. Slice 13
   must provide:
   - TLS terminated by a reverse proxy in front of the backend and the
@@ -256,7 +257,7 @@ forbids `document.write`, `setHTMLUnsafe`, `createContextualFragment` and
 - Slice 9 must revisit `allowCredentials`, `changeOrigin`, `base-uri` and
   `form-action` in the document CSP, and 401/404 tests.
   Slice 13 must copy `DOCUMENT_CSP` and provide HTTPS in production, with
-  HSTS, on which the `Secure` cookie of slice 9 depends. Slice 8b must
-  handle the blocking call on `commonPool`.
+  HSTS, on which the `Secure` cookie of slice 9 depends. Slice 8b handled
+  the blocking call on `commonPool` (see `0011-github-load-executor.md`).
 - Two characterizations, the empty 200 preflight outside `/api/**` and the 403
   on `HEAD /api/health`, are frozen by tests.

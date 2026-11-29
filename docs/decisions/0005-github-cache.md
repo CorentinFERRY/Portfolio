@@ -45,6 +45,7 @@ A `CompletionException` is unwrapped to its `RuntimeException` cause.
 - Risk, not a measure: in production the default executor is
   `ForkJoinPool.commonPool()`; a blocking HTTP call could occupy a common-pool
   thread. This slice neither changes nor measures that risk.
+  Handled in slice 8b, see `0011-github-load-executor.md`.
 - The check-then-put mutation is detected only probabilistically by
   `CachingGithubApiClientConcurrencyTest#concurrentSuccessesTriggerOneRequest`.
 
