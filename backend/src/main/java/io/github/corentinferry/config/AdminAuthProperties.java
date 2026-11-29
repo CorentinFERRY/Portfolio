@@ -2,6 +2,8 @@ package io.github.corentinferry.config;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
 import java.util.Base64;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -75,17 +77,27 @@ public record AdminAuthProperties(String adminUsername, String adminPasswordHash
 		if (secret == null || secret.isBlank()) {
 			throw new IllegalStateException("portfolio.auth.jwt-secret is required");
 		}
-		byte[] decoded;
+		if (decodeSecret(secret).length < MIN_SECRET_BYTES) {
+			throw new IllegalStateException(
+					"portfolio.auth.jwt-secret must decode to at least " + MIN_SECRET_BYTES + " bytes");
+		}
+	}
+
+	private static byte[] decodeSecret(String secret) {
 		try {
-			decoded = Base64.getDecoder().decode(secret);
+			return Base64.getDecoder().decode(secret);
 		} catch (IllegalArgumentException e) {
 			// Not chained: the decoder's message names the offending character of the secret.
 			throw new IllegalStateException("portfolio.auth.jwt-secret must be base64");
 		}
-		if (decoded.length < MIN_SECRET_BYTES) {
-			throw new IllegalStateException(
-					"portfolio.auth.jwt-secret must decode to at least " + MIN_SECRET_BYTES + " bytes");
-		}
+	}
+
+	/**
+	 * The HS256 key decoded from the secret, built anew on each call so that no
+	 * caller shares, or can alter, the key of another.
+	 */
+	public SecretKey jwtSigningKey() {
+		return new SecretKeySpec(decodeSecret(jwtSecret), "HmacSHA256");
 	}
 
 	@Override

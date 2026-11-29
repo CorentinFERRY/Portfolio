@@ -1,15 +1,29 @@
 package io.github.corentinferry.config;
 
+import io.github.corentinferry.auth.AuthCookieTokenResolver;
+import io.github.corentinferry.auth.GenericUnauthorizedEntryPoint;
 import jakarta.servlet.DispatcherType;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationProvider;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AuthenticationEntryPointFailureHandler;
+import org.springframework.security.web.authentication.DelegatingAuthenticationEntryPoint;
+import org.springframework.security.web.authentication.Http403ForbiddenEntryPoint;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -34,7 +48,14 @@ public class SecurityConfig {
 			"default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
 	@Bean
-	SecurityFilterChain securityFilterChain(HttpSecurity http, CorsProperties corsProperties) throws Exception {
+	SecurityFilterChain securityFilterChain(HttpSecurity http, CorsProperties corsProperties, JwtDecoder jwtDecoder)
+			throws Exception {
+		// One matcher for both the cookie resolver and the authorization rule, so
+		// the paths that read the cookie and the paths that require it cannot drift.
+		RequestMatcher protectedPaths = new OrRequestMatcher(
+				PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/api/auth/me"),
+				PathPatternRequestMatcher.pathPattern("/api/admin/**"));
+		AuthenticationEntryPoint unauthorized = new GenericUnauthorizedEntryPoint();
 		return http
 				// The source is passed directly, not published as a bean: Spring
 				// Security would otherwise also apply a bean found by name or type,
@@ -47,6 +68,15 @@ public class SecurityConfig {
 						.referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER))
 						.frameOptions(frame -> frame.deny())
 						.contentTypeOptions(Customizer.withDefaults()))
+				// Explicit default: a single defaultAuthenticationEntryPointFor would
+				// become the entry point of every request, and denied public routes
+				// would answer 401 instead of 403.
+				.exceptionHandling(exceptions -> exceptions
+						.authenticationEntryPoint(DelegatingAuthenticationEntryPoint.builder()
+								.addEntryPointFor(unauthorized, protectedPaths)
+								.defaultEntryPoint(new Http403ForbiddenEntryPoint())
+								.build()))
+				.addFilter(cookieJwtFilter(jwtDecoder, protectedPaths, unauthorized))
 				.authorizeHttpRequests(authorize -> authorize
 						// The container forwards a failed request to /error; denying that
 						// forward would turn every 500 into an empty 403. A direct request
@@ -54,8 +84,27 @@ public class SecurityConfig {
 						.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/health").permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/projects").permitAll()
+						.requestMatchers(protectedPaths).authenticated()
 						.anyRequest().denyAll())
 				.build();
+	}
+
+	/**
+	 * Wired by hand instead of the oauth2ResourceServer DSL, which exempts from
+	 * CSRF every request carrying a token (harmless for a header, fatal for a
+	 * cookie that the browser sends by itself) and cannot be told otherwise.
+	 * The authentication manager is local, not a bean, so that Spring Security
+	 * never adopts it as the global manager the login will rely on.
+	 */
+	private static BearerTokenAuthenticationFilter cookieJwtFilter(JwtDecoder jwtDecoder,
+			RequestMatcher protectedPaths, AuthenticationEntryPoint unauthorized) {
+		BearerTokenAuthenticationConverter converter = new BearerTokenAuthenticationConverter();
+		converter.setBearerTokenResolver(new AuthCookieTokenResolver(protectedPaths));
+		BearerTokenAuthenticationFilter filter = new BearerTokenAuthenticationFilter(
+				new ProviderManager(new JwtAuthenticationProvider(jwtDecoder)), converter);
+		filter.setAuthenticationEntryPoint(unauthorized);
+		filter.setAuthenticationFailureHandler(new AuthenticationEntryPointFailureHandler(unauthorized));
+		return filter;
 	}
 
 	private static CorsConfigurationSource corsConfigurationSource(List<String> allowedOrigins) {
