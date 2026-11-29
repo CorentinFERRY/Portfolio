@@ -244,13 +244,21 @@ Required variables (documented with fake values in `.env.example` only):
 - `GITHUB_TOKEN`: fine-grained, read-only token for the GitHub API (never committed)
 - `GITHUB_OWNER`: GitHub account/owner to list public repositories for
 - `GITHUB_API_BASE_URL`: optional, blank or unset falls back to https://api.github.com
-- `GITHUB_CONNECT_TIMEOUT_MS`: optional, defaults to 3000 ms
-- `GITHUB_READ_TIMEOUT_MS`: optional, defaults to 10000 ms
+- `GITHUB_CONNECT_TIMEOUT_MS`: optional, defaults to 3000 ms; must be strictly positive
+- `GITHUB_READ_TIMEOUT_MS`: optional, defaults to 10000 ms; must be strictly positive
 - `GITHUB_CACHE_TTL_MS`: optional, defaults to 300000 ms; must be strictly positive
 - `GITHUB_CACHE_MAXIMUM_SIZE`: optional, defaults to 100; must be strictly positive
+- `GITHUB_LOAD_TIMEOUT_MS`: optional, longest wait of a request for a GitHub
+  load, defaults to 15000 ms; from 1 to 60000. Beyond it the API answers 503
+  `{"error":"github_unavailable"}` and the load keeps running for later callers
+- `GITHUB_LOAD_POOL_SIZE`: optional, threads of the dedicated pool that runs
+  GitHub loads, defaults to 2; from 1 to 16
+- `GITHUB_LOAD_QUEUE_CAPACITY`: optional, loads waiting for a thread of that
+  pool, defaults to 10; from 0 to 100
 
-A non-positive cache TTL or maximum size stops startup instead of falling back
-to the default.
+A non-positive HTTP timeout, cache TTL or maximum size, or a load setting out
+of its range, stops startup instead of falling back to the default. A zero HTTP
+timeout would mean an infinite wait.
 
 Optional CORS variable:
 - `PORTFOLIO_CORS_ALLOWED_ORIGINS`: comma-separated browser origins allowed to
