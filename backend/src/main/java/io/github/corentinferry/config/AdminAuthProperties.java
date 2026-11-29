@@ -100,6 +100,19 @@ public record AdminAuthProperties(String adminUsername, String adminPasswordHash
 		return new SecretKeySpec(decodeSecret(jwtSecret), "HmacSHA256");
 	}
 
+	/**
+	 * The BCrypt cost of the configured hash, already checked at startup. The
+	 * encoder takes it, so that the dummy check of an unknown user costs the
+	 * same work as the check of the admin.
+	 */
+	public int adminPasswordHashCost() {
+		Matcher matcher = BCRYPT_HASH.matcher(adminPasswordHash);
+		if (!matcher.matches()) {
+			throw invalidPasswordHash();
+		}
+		return Integer.parseInt(matcher.group(1));
+	}
+
 	@Override
 	public String toString() {
 		return "AdminAuthProperties[adminUsername=" + adminUsername

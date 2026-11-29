@@ -5,6 +5,7 @@ import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.JWSSigner;
 import com.nimbusds.jose.crypto.MACSigner;
+import com.nimbusds.jose.crypto.MACVerifier;
 import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.PlainJWT;
@@ -103,6 +104,15 @@ public final class TestJwts {
 		String[] parts = valid().split("\\.");
 		String payload = BASE64_URL.encodeToString(forgedClaims.toString().getBytes(StandardCharsets.UTF_8));
 		return parts[0] + "." + payload + "." + parts[2];
+	}
+
+	/** True if the token is signed with the secret of this run, the one the application uses. */
+	public static boolean signedWithApplicationSecret(SignedJWT jwt) {
+		try {
+			return jwt.verify(new MACVerifier(SECRET));
+		} catch (JOSEException e) {
+			throw new IllegalStateException(e);
+		}
 	}
 
 	private static String sign(JWSAlgorithm algorithm, JWSSigner signer, JWTClaimsSet claims) {

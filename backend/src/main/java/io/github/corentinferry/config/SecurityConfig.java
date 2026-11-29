@@ -96,6 +96,9 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.GET, "/api/health").permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/projects").permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
+						// Public but not exempt from CSRF: a foreign page must not be
+						// able to log the browser in (login CSRF).
+						.requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
 						.requestMatchers(protectedPaths).authenticated()
 						.anyRequest().denyAll())
 				.build();
