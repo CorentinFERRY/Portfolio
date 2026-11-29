@@ -21,6 +21,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
@@ -95,6 +96,8 @@ class CachingGithubApiClientTimeoutTest {
 				assertEquals(GithubUnavailableException.class, failure.getCause().getClass());
 			}
 		});
+		delegate.allowAllCalls();
+		awaitQueuedLoads();
 		assertEquals(1, delegate.calls());
 	}
 
@@ -107,7 +110,9 @@ class CachingGithubApiClientTimeoutTest {
 		delegate.allowOneCall();
 		awaitQueuedLoads();
 
-		assertEquals(REPOSITORIES, assertTimeoutPreemptively(GUARD, client::listPublicRepositories));
+		List<GithubRepository> cached = assertTimeoutPreemptively(GUARD,
+				() -> assertDoesNotThrow(client::listPublicRepositories));
+		assertEquals(REPOSITORIES, cached);
 		assertEquals(1, delegate.calls());
 	}
 
@@ -126,7 +131,9 @@ class CachingGithubApiClientTimeoutTest {
 
 		delegate.allowOneCall();
 		awaitQueuedLoads();
-		assertEquals(REPOSITORIES, assertTimeoutPreemptively(GUARD, client::listPublicRepositories));
+		List<GithubRepository> retried = assertTimeoutPreemptively(GUARD,
+				() -> assertDoesNotThrow(client::listPublicRepositories));
+		assertEquals(REPOSITORIES, retried);
 		assertEquals(2, delegate.calls());
 	}
 
