@@ -41,6 +41,9 @@ function alertText(wrapper: VueWrapper): string {
 describe('LoginForm', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    // clearAllMocks keeps the mockResolvedValueOnce queue: a test that fails
+    // before consuming its answers would otherwise hand them to the next one.
+    loginMock.mockReset()
   })
 
   it('has no action attribute, so form-action none blocks nothing', () => {
@@ -272,6 +275,7 @@ describe('LoginForm with the real auth service', () => {
 
   beforeEach(async () => {
     const actual = await vi.importActual<typeof import('../services/auth')>('../services/auth')
+    loginMock.mockReset()
     loginMock.mockImplementation(actual.login)
     vi.stubGlobal('XMLHttpRequest', FakeXMLHttpRequest)
   })
