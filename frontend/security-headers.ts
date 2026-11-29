@@ -3,6 +3,8 @@ import type { OutgoingHttpHeaders } from 'node:http'
 /**
  * Content Security Policy of the HTML document. Everything is self-hosted:
  * no inline or eval script, no external font, image or connection.
+ * base-uri and form-action are 'none': the page has no <base>, and the
+ * login form is submitted by script, never by a navigation.
  * The container server of a later slice must send this exact value.
  */
 export const DOCUMENT_CSP = [
@@ -13,8 +15,8 @@ export const DOCUMENT_CSP = [
   "img-src 'self'",
   "connect-src 'self'",
   "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
+  "base-uri 'none'",
+  "form-action 'none'",
   "frame-ancestors 'none'",
 ].join('; ')
 
