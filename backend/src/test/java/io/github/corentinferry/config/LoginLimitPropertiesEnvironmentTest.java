@@ -40,6 +40,28 @@ class LoginLimitPropertiesEnvironmentTest {
 		});
 	}
 
+	// A variable declared with no value (VAR= in a deployment file) must not
+	// stop startup: it takes the same default as an unset one.
+	@Test
+	void emptyEnvVarPORTFOLIO_AUTH_LOGIN_MAX_FAILURESTakesTheDefault() {
+		runnerWithApplicationYmlAndEnvironment(Map.of("PORTFOLIO_AUTH_LOGIN_MAX_FAILURES", "")).run(context -> {
+			assertNull(context.getStartupFailure(), "context should have started");
+			assertEquals("", context.getEnvironment().getProperty("PORTFOLIO_AUTH_LOGIN_MAX_FAILURES"),
+					"variable present and empty");
+			assertEquals(3, context.getBean(LoginLimitProperties.class).failureLimit(), "failure limit");
+		});
+	}
+
+	@Test
+	void emptyEnvVarPORTFOLIO_AUTH_LOGIN_WINDOW_MINUTESTakesTheDefault() {
+		runnerWithApplicationYmlAndEnvironment(Map.of("PORTFOLIO_AUTH_LOGIN_WINDOW_MINUTES", "")).run(context -> {
+			assertNull(context.getStartupFailure(), "context should have started");
+			assertEquals("", context.getEnvironment().getProperty("PORTFOLIO_AUTH_LOGIN_WINDOW_MINUTES"),
+					"variable present and empty");
+			assertEquals(Duration.ofMinutes(15), context.getBean(LoginLimitProperties.class).window(), "window");
+		});
+	}
+
 	@Test
 	void envVarPORTFOLIO_AUTH_LOGIN_MAX_FAILURESIsBound() {
 		runnerWithApplicationYmlAndEnvironment(Map.of("PORTFOLIO_AUTH_LOGIN_MAX_FAILURES", "5")).run(context -> {
