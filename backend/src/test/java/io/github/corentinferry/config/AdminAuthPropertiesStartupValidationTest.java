@@ -128,7 +128,9 @@ class AdminAuthPropertiesStartupValidationTest {
 					Throwable failure = context.getStartupFailure();
 					assertNotNull(failure, "context should have failed to start with " + property);
 					for (String message : messagesOf(failure)) {
-						assertFalse(message.contains(forbiddenText), "a secret value leaked into: " + message);
+						// Names the leaking property only: the message would carry the value.
+						assertFalse(message.contains(forbiddenText), "a secret value of "
+								+ property.substring(0, property.indexOf('=')) + " leaked into a failure message");
 					}
 				});
 	}

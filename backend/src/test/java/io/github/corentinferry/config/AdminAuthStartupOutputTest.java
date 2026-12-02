@@ -71,6 +71,22 @@ class AdminAuthStartupOutputTest {
 	}
 
 	/**
+	 * The Base64 decoder names the offending character of the secret ("Illegal
+	 * base64 character 2a"): chained as a cause, its message would become the
+	 * Reason of the failure report. Checked before the capture witness, which
+	 * holds either way, so that a leak fails on this assertion.
+	 */
+	@Test
+	void refusedStartupForANonBase64SecretNeverWritesTheDecoderMessage(CapturedOutput output) {
+		Throwable failure = startupFailure(Map.of("portfolio.auth.jwt-secret", "leakprobe*jwt-secret-b64d"));
+
+		assertNotNull(failure, "startup should have failed with a non Base64 jwt secret");
+		assertFalse(output.getAll().contains("Illegal base64 character"),
+				"the Base64 decoder message was written to the output");
+		assertTrue(output.getAll().contains("APPLICATION FAILED TO START"), "failure report not captured");
+	}
+
+	/**
 	 * Positive control: a conversion failure makes the report print the rejected
 	 * value. If this test failed, the capture could not see a leak and the test
 	 * above would prove nothing.
