@@ -44,8 +44,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class ProjectsEndpointTest {
 
-	private static final String LEAK_MESSAGE =
-			"sentinel-upstream-detail https://internal.invalid/v1 token=test-token";
+	private static final String LEAK_MESSAGE = GithubLeakWitness.MESSAGE;
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -229,9 +228,7 @@ class ProjectsEndpointTest {
 
 	private static void assertNoInternalDetails(MvcResult result, String... extraForbidden) throws Exception {
 		String body = result.getResponse().getContentAsString();
-		List<String> forbidden = List.of(
-				"sentinel-upstream-detail", "internal.invalid", "test-token", "Authorization");
-		for (String value : forbidden) {
+		for (String value : GithubLeakWitness.FORBIDDEN_FRAGMENTS) {
 			assertFalse(body.contains(value), "response body leaked " + value + ": " + body);
 		}
 		for (String value : extraForbidden) {
