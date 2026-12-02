@@ -73,7 +73,10 @@ class LoginLimitPropertiesStartupValidationTest {
 		runner.withPropertyValues(property + "=" + NOT_A_NUMBER).run(context -> {
 			Throwable failure = context.getStartupFailure();
 			assertNotNull(failure, "context should have failed to start with a non-numeric " + property);
-			for (String message : messagesOf(failure)) {
+			List<String> messages = messagesOf(failure);
+			// Without a message, the loop below would check nothing and pass.
+			assertFalse(messages.isEmpty(), "no failure message to search for the rejected value");
+			for (String message : messages) {
 				assertFalse(message.contains(NOT_A_NUMBER), "the rejected value leaked into a failure message");
 			}
 		});
