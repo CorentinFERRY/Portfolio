@@ -340,7 +340,8 @@ counter is global, a deliberate trade-off: failed attempts from anyone count,
 so a third party can delay the admin login until the end of the window. It is
 kept in memory and restarts from zero when the backend restarts.
 
-Decisions and limits are in `docs/decisions/0012-admin-authentication.md`.
+Decisions and limits are in `docs/decisions/0012-admin-authentication.md` and
+`docs/decisions/0013-login-rate-limiting.md`.
 
 Never commit `.env` files. Tokens must never appear in frontend, logs, API responses, tests or Git history.
 
