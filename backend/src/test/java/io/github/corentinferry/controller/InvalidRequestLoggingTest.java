@@ -155,8 +155,9 @@ class InvalidRequestLoggingTest {
 		assertAll(
 				() -> assertEquals(400, response.statusCode(),
 						() -> "status, response body: " + witness.mask(body)),
-				() -> assertEquals(INVALID_REQUEST_BODY, body,
-						() -> "response body: " + witness.mask(body)),
+				// Not assertEquals: its failure message would append the raw body, witness included.
+				() -> assertTrue(INVALID_REQUEST_BODY.equals(body),
+						() -> "expected response body " + INVALID_REQUEST_BODY + ", got: " + witness.mask(body)),
 				() -> assertFalse(containsIgnoringCase(body, witness.marker()), "response body quotes the marker"),
 				() -> assertFalse(containsIgnoringCase(body, witness.fragment()),
 						"response body quotes a fragment of the witness"),
