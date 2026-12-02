@@ -27,14 +27,32 @@ import java.util.Optional;
 public class AdminAuthService {
 
 	private final DaoAuthenticationProvider provider;
+	private final LoginAttemptLimiter limiter;
 
-	public AdminAuthService(AdminAuthProperties properties, PasswordEncoder passwordEncoder) {
+	public AdminAuthService(AdminAuthProperties properties, PasswordEncoder passwordEncoder,
+			LoginAttemptLimiter limiter) {
 		provider = new DaoAuthenticationProvider(username -> loadAdmin(properties, username));
 		provider.setPasswordEncoder(passwordEncoder);
+		this.limiter = limiter;
 	}
 
-	/** The admin username when the credentials are valid, empty otherwise, whatever the reason. */
-	public Optional<String> authenticate(LoginRequest request) {
+	/**
+	 * Success, invalid credentials whatever the reason, or too many attempts.
+	 * The limit is checked first (ADR 0013, Q4): a blocked attempt costs no
+	 * BCrypt, whatever its credentials, and a malformed body takes an attempt
+	 * like a wrong password.
+	 */
+	public LoginOutcome authenticate(LoginRequest request) {
+		if (!limiter.tryAcquire()) {
+			return new LoginOutcome.TooManyAttempts(limiter.window());
+		}
+		Optional<String> username = checkCredentials(request);
+		username.ifPresent(name -> limiter.recordSuccess());
+		return username.<LoginOutcome>map(LoginOutcome.Success::new)
+				.orElseGet(LoginOutcome.InvalidCredentials::new);
+	}
+
+	private Optional<String> checkCredentials(LoginRequest request) {
 		if (!request.isWellFormed()) {
 			return Optional.empty();
 		}

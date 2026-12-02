@@ -271,8 +271,8 @@ Optional CORS variable:
 
 ### Admin authentication
 
-Do not deploy before login attempts are rate limited (slice 9b) and HTTPS is
-in place (slice 13).
+Do not deploy before HTTPS is in place (slice 13): the session cookie is
+`Secure`, so a browser only sends it over HTTPS.
 
 Variables, checked at startup; an invalid value stops startup with a message
 that never shows the value:
@@ -285,6 +285,11 @@ that never shows the value:
   admin session
 - `PORTFOLIO_AUTH_TOKEN_TTL_MINUTES`: optional, session lifetime, defaults to
   30 minutes; from 5 to 120
+- `PORTFOLIO_AUTH_LOGIN_MAX_FAILURES`: optional, failed login attempts counted
+  in one window before the next attempt is refused, defaults to 3 when unset
+  or empty; from 3 to 100
+- `PORTFOLIO_AUTH_LOGIN_WINDOW_MINUTES`: optional, length of that window in
+  minutes, defaults to 15 when unset or empty; from 1 to 60
 
 Generate the password hash with `htpasswd`, from the `apache2-utils` package
 on Debian and Ubuntu, or `httpd-tools` on Fedora. It prompts for the password,
@@ -311,8 +316,9 @@ openssl rand -base64 32
 Routes, under `/api/auth`:
 - `GET /api/auth/csrf`: public, answers 204 and sets the CSRF cookie
 - `POST /api/auth/login`: public, CSRF protected, JSON
-  `{"username","password"}`; 204 with the session cookie, or 401
-  `{"error":"invalid_credentials"}`
+  `{"username","password"}`; 204 with the session cookie, 401
+  `{"error":"invalid_credentials"}`, or 429 `{"error":"too_many_attempts"}`
+  once login attempts are blocked
 - `POST /api/auth/logout`: public, CSRF protected, answers 204 and clears the
   session cookie
 - `GET /api/auth/me`: authenticated, answers 200 `{"username"}`, or 401
@@ -326,7 +332,16 @@ requires:
 - `__Host-XSRF-TOKEN`: the CSRF token, readable by the frontend, which sends
   it back in the `X-XSRF-TOKEN` header
 
-Decisions and limits are in `docs/decisions/0012-admin-authentication.md`.
+Login attempts are limited by a fixed window that starts at the first counted
+failure. Once the limit is reached, every login attempt, even with the right
+password, gets the 429 with a `Retry-After` header holding the window length in
+seconds, until the window ends; a successful login resets the counter. The
+counter is global, a deliberate trade-off: failed attempts from anyone count,
+so a third party can delay the admin login until the end of the window. It is
+kept in memory and restarts from zero when the backend restarts.
+
+Decisions and limits are in `docs/decisions/0012-admin-authentication.md` and
+`docs/decisions/0013-login-rate-limiting.md`.
 
 Never commit `.env` files. Tokens must never appear in frontend, logs, API responses, tests or Git history.
 

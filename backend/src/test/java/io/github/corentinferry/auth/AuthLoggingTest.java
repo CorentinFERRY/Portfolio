@@ -51,6 +51,9 @@ class AuthLoggingTest {
 	private static final String WITNESS_MARKER = "authlogleakprobe";
 	/** Letters and digits only, so a parser reads it as one token. */
 	private static final String WITNESS_PASSWORD = WITNESS_MARKER + "7Qm2Xv9Kp4";
+	/** Fixed witness of an unknown username, letters and digits only, never random. */
+	private static final String UNKNOWN_USER_MARKER = "authloguserprobe";
+	private static final String UNKNOWN_USER = UNKNOWN_USER_MARKER + "5Bn8Jc3Vx1";
 
 	@LocalServerPort
 	private int port;
@@ -107,6 +110,24 @@ class AuthLoggingTest {
 		assertFalse(captured.contains(JWT_PREFIX), "a JWT-like value (" + JWT_PREFIX + ") found in the output");
 		assertEquals(0, captured.lines().filter(line -> line.contains(WITNESS_MARKER)).count(),
 				"lines quoting the witness password of the unreadable body");
+	}
+
+	/**
+	 * At DEBUG, Spring Security's DaoAuthenticationProvider quotes the username
+	 * it fails to find, and a submitted username may be a password typed in the
+	 * wrong field. Searched by its marker, so that a quoted part is found too.
+	 */
+	@Test
+	void unknownUsernameNeverReachesTheLogs(CapturedOutput output) throws Exception {
+		AuthHttp http = new AuthHttp(port);
+
+		assertStatus(401, http.login(AuthHttp.loginJson(UNKNOWN_USER, WRONG_PASSWORD)));
+
+		String captured = output.getAll();
+		assertAll(
+				() -> assertTrue(captured.contains("Securing POST /api/auth/login"), "Spring Security DEBUG not captured"),
+				() -> assertEquals(0, captured.lines().filter(line -> line.contains(UNKNOWN_USER_MARKER)).count(),
+						"lines quoting the witness unknown username"));
 	}
 
 	private static void assertStatus(int expected, HttpResponse<String> response) {

@@ -39,7 +39,7 @@ import java.util.List;
  * explicitly permitted here.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties({CorsProperties.class, AdminAuthProperties.class})
+@EnableConfigurationProperties({CorsProperties.class, AdminAuthProperties.class, LoginLimitProperties.class})
 public class SecurityConfig {
 
 	/**

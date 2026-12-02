@@ -3,6 +3,7 @@ package io.github.corentinferry.controller;
 import io.github.corentinferry.auth.AdminAuthService;
 import io.github.corentinferry.auth.AdminTokenIssuer;
 import io.github.corentinferry.auth.AuthCookies;
+import io.github.corentinferry.auth.LoginOutcome;
 import io.github.corentinferry.auth.LoginRequest;
 import io.github.corentinferry.auth.MeResponse;
 import jakarta.servlet.http.HttpServletRequest;
@@ -33,6 +34,7 @@ public class AuthController {
 
 	private static final ErrorBody INVALID_CREDENTIALS = new ErrorBody("invalid_credentials");
 	private static final ErrorBody INVALID_REQUEST = new ErrorBody("invalid_request");
+	private static final ErrorBody TOO_MANY_ATTEMPTS = new ErrorBody("too_many_attempts");
 
 	private final AdminAuthService authService;
 	private final AdminTokenIssuer tokenIssuer;
@@ -62,17 +64,26 @@ public class AuthController {
 	 * or malformed field, gets the same 401, so the answer tells nothing apart.
 	 * A success rotates the CSRF token, since the authentication state changed;
 	 * a failure changes nothing, so the frontend can retry with its token.
+	 *
+	 * <p>Once the attempt limit is reached, every attempt gets the same 429,
+	 * right password included, with a fixed Retry-After: the window, not the
+	 * time left, which would reveal the counter (ADR 0013). No cookie is touched.
 	 */
 	@PostMapping("/api/auth/login")
 	public ResponseEntity<ErrorBody> login(@RequestBody LoginRequest login, HttpServletRequest request,
 			HttpServletResponse response) {
-		return authService.authenticate(login)
-				.map(username -> {
-					rotateCsrfToken(request, response);
-					addCookie(response, AuthCookies.authCookie(tokenIssuer.issue(username), tokenIssuer.ttl()));
-					return ResponseEntity.noContent().<ErrorBody>build();
-				})
-				.orElseGet(() -> error(HttpStatus.UNAUTHORIZED, INVALID_CREDENTIALS));
+		return switch (authService.authenticate(login)) {
+			case LoginOutcome.Success success -> {
+				rotateCsrfToken(request, response);
+				addCookie(response, AuthCookies.authCookie(tokenIssuer.issue(success.username()), tokenIssuer.ttl()));
+				yield ResponseEntity.noContent().build();
+			}
+			case LoginOutcome.InvalidCredentials invalid -> error(HttpStatus.UNAUTHORIZED, INVALID_CREDENTIALS);
+			case LoginOutcome.TooManyAttempts tooMany -> ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+					.header(HttpHeaders.RETRY_AFTER, String.valueOf(tooMany.retryAfter().toSeconds()))
+					.contentType(MediaType.APPLICATION_JSON)
+					.body(TOO_MANY_ATTEMPTS);
+		};
 	}
 
 	/**
