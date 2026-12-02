@@ -41,25 +41,46 @@ class LoginLimitPropertiesEnvironmentTest {
 	}
 
 	// A variable declared with no value (VAR= in a deployment file) must not
-	// stop startup: it takes the same default as an unset one.
+	// stop startup: it takes the same default as an unset one. The other
+	// variable holds an explicit non-default value, so a failure can only come
+	// from the empty one, and the failure message names its whole cause chain.
 	@Test
 	void emptyEnvVarPORTFOLIO_AUTH_LOGIN_MAX_FAILURESTakesTheDefault() {
-		runnerWithApplicationYmlAndEnvironment(Map.of("PORTFOLIO_AUTH_LOGIN_MAX_FAILURES", "")).run(context -> {
-			assertNull(context.getStartupFailure(), "context should have started");
+		runnerWithApplicationYmlAndEnvironment(Map.of(
+				"PORTFOLIO_AUTH_LOGIN_MAX_FAILURES", "",
+				"PORTFOLIO_AUTH_LOGIN_WINDOW_MINUTES", "30")).run(context -> {
+			assertNull(context.getStartupFailure(),
+					() -> "context should have started: " + causeChainOf(context.getStartupFailure()));
 			assertEquals("", context.getEnvironment().getProperty("PORTFOLIO_AUTH_LOGIN_MAX_FAILURES"),
 					"variable present and empty");
-			assertEquals(3, context.getBean(LoginLimitProperties.class).failureLimit(), "failure limit");
+			LoginLimitProperties bound = context.getBean(LoginLimitProperties.class);
+			assertEquals(3, bound.failureLimit(), "failure limit");
+			assertEquals(Duration.ofMinutes(30), bound.window(), "window");
 		});
 	}
 
 	@Test
 	void emptyEnvVarPORTFOLIO_AUTH_LOGIN_WINDOW_MINUTESTakesTheDefault() {
-		runnerWithApplicationYmlAndEnvironment(Map.of("PORTFOLIO_AUTH_LOGIN_WINDOW_MINUTES", "")).run(context -> {
-			assertNull(context.getStartupFailure(), "context should have started");
+		runnerWithApplicationYmlAndEnvironment(Map.of(
+				"PORTFOLIO_AUTH_LOGIN_MAX_FAILURES", "5",
+				"PORTFOLIO_AUTH_LOGIN_WINDOW_MINUTES", "")).run(context -> {
+			assertNull(context.getStartupFailure(),
+					() -> "context should have started: " + causeChainOf(context.getStartupFailure()));
 			assertEquals("", context.getEnvironment().getProperty("PORTFOLIO_AUTH_LOGIN_WINDOW_MINUTES"),
 					"variable present and empty");
-			assertEquals(Duration.ofMinutes(15), context.getBean(LoginLimitProperties.class).window(), "window");
+			LoginLimitProperties bound = context.getBean(LoginLimitProperties.class);
+			assertEquals(Duration.ofMinutes(15), bound.window(), "window");
+			assertEquals(5, bound.failureLimit(), "failure limit");
 		});
+	}
+
+	/** Every cause from the given failure down to the root, so a red test shows why. */
+	private static String causeChainOf(Throwable failure) {
+		StringBuilder chain = new StringBuilder();
+		for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+			chain.append(" <- ").append(cause.getClass().getName()).append(": ").append(cause.getMessage());
+		}
+		return chain.toString();
 	}
 
 	@Test
