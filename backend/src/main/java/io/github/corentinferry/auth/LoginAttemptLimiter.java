@@ -53,4 +53,15 @@ public class LoginAttemptLimiter {
 		failures++;
 		return true;
 	}
+
+	/** A successful login resets the counter (R14): its own reserved attempt included. */
+	public synchronized void recordSuccess() {
+		failures = 0;
+		windowStart = null;
+	}
+
+	/** The length of a block, announced as Retry-After: fixed, so it tells nothing of the counter (R6). */
+	public Duration window() {
+		return window;
+	}
 }

@@ -15,3 +15,8 @@ portfolio:
     admin-username: test-admin
     admin-password-hash: '$2y$12$testOnlyFakeHashThatMatchesNoPasswordAtAll...........'
     jwt-secret: dGVzdC1vbmx5LWp3dC1zZWNyZXQtbm90LWEtcmVhbCE=
+    # Q10 of ADR 0013: the upper bound, so that the 401s sent by the other
+    # login tests of a shared context never reach the limit; the limiter
+    # tests bring it back to 3 by property.
+    login-limit:
+      max-failures: 100
