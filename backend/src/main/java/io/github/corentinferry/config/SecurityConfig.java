@@ -153,8 +153,8 @@ public class SecurityConfig {
 		CorsConfiguration configuration = new CorsConfiguration();
 		configuration.setAllowedOrigins(allowedOrigins);
 		configuration.setAllowedMethods(List.of(HttpMethod.GET.name()));
-		// Explicit decision while the API has no cookies: the authentication
-		// cookie (slice 9) must revisit this on purpose, never by default.
+		// The authentication cookie is same-origin and never travels cross-origin:
+		// credentials stay disallowed on purpose (AuthCorsConfigTest).
 		configuration.setAllowCredentials(false);
 		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
 		// Registered even when the list is empty: an empty configuration rejects
