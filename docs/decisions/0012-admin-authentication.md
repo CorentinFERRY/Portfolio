@@ -1,7 +1,7 @@
 # 0012 - Admin authentication
 
 Date: 2026-11-29
-Status: Accepted (groups B, C and D of slice 9; group E completes this note)
+Status: Accepted (slice 9, groups B to E; browser check recorded)
 
 ## Context
 
@@ -69,7 +69,7 @@ no CSRF token is 403, and the same POST with a CSRF token is 200.
 
 The `ProviderManager` around `JwtAuthenticationProvider` is local to the
 filter, not a bean, so Spring Security never adopts it as the global
-authentication manager the login of group C will use. The `JwtDecoder` is a
+authentication manager that the login uses. The `JwtDecoder` is a
 bean; its presence disables Boot's in-memory default user (`OBSERVE`,
 `UserDetailsServiceAutoConfiguration` is `@ConditionalOnMissingBean(type =
 JwtDecoder)`), proven by `NoGeneratedPasswordStartupTest`.
@@ -274,6 +274,25 @@ and `DefaultLogoutDisabledTest#defaultLogoutWithValidCsrfIsDeniedLikeAnUnknownRo
   included, logs no password, JWT or cookie value
   (`AuthLoggingTest#authFlowLogsNoPasswordJwtOrCookieValue`).
 
+### Browser check (Q6)
+
+`MANUAL`: checked by hand on 29/11/2026 in Chrome 158 and Firefox 161,
+through the Vite proxy on `http://localhost:5173`, with the backend started
+by the admin with their own environment file. Steps 1 to 6 conform in both
+browsers:
+
+1. `GET /api/auth/csrf` answers 204 with a readable CSRF cookie;
+2. the login answers 204; the HttpOnly auth cookie is absent from
+   `document.cookie`, and the CSRF cookie is cleared;
+3. `GET /api/auth/me` answers 200;
+4. a new CSRF token, different from the first, is fetched;
+5. the logout answers 204 and clears both cookies;
+6. `GET /api/auth/me` answers 401.
+
+Cookie attributes, read in the developer tools of both browsers, conform:
+`__Host-` prefix accepted, Secure, SameSite Strict, Path `/`, no Domain. No
+cookie is rejected.
+
 ### Questions settled in group C
 
 - Q1: the failure code stays `invalid_credentials`.
@@ -285,7 +304,8 @@ and `DefaultLogoutDisabledTest#defaultLogoutWithValidCsrfIsDeniedLikeAnUnknownRo
 - Q4: issuance lives in its own class, `AdminTokenIssuer`.
 - Q5: the login and logout complement of R27 and the CORS check of the auth
   routes are new classes, `LoginStatelessSessionTest` and `AuthCorsConfigTest`.
-- Q6: the `__Host-` cookies are checked by hand in a browser (see open points).
+- Q6: the `__Host-` cookies are checked by hand in a browser (see "Browser
+  check (Q6)").
 - Q7: the username is compared with `MessageDigest.isEqual` (see limits).
 - Logout Q1: the stateless double-submit limit is characterized, not fixed
   (see limits).
@@ -429,8 +449,8 @@ Limits of the frontend:
 ## Limits
 
 - `LIMITE`: `AdminProbeNotScannedTest` only proves its point together with a
-  mutation (moving the probe under `io.github.corentinferry`), planned for
-  group E.
+  mutation that moves the probe under `io.github.corentinferry` (ME10 in
+  `docs/slice9-requirements.md`).
 - `LIMITE`: `NoGeneratedPasswordStartupTest` has no positive witness of the
   password line itself: the application cannot start without the `JwtDecoder`
   bean, which the filter chain needs.
@@ -460,6 +480,11 @@ Limits of the frontend:
   which starts the application with its production configuration. Parsing
   the body by hand was rejected: framework DEBUG logs are not safe in
   general, and hiding one message would give a false sense of safety.
+  The risk is not limited to DEBUG: without the local 400 handler of
+  `AuthController`, `DefaultHandlerExceptionResolver` resolves the parser
+  exception and logs it at WARN, so the unreadable body, password included,
+  reaches the logs at the production level (`OBSERVE`, mutation ME24 in
+  `docs/slice9-requirements.md`).
 - `LIMITE`: the test of the issued claims freezes exactly `iat`, `exp`, `sub`
   and `iss`; adding a claim such as `jti` breaks it on purpose.
 - `LIMITE`: several negative tests were green before the code they protect
@@ -471,12 +496,18 @@ Limits of the frontend:
   `LoginTimingTest` was first red on a missing bean, never on its assertions.
   Their proof comes from the mutations of group E.
 
+## Mutations
+
+The mutations observed red, the equivalent and abandoned ones, and the test
+counts are recorded in `docs/slice9-requirements.md`, not copied here.
+
 ## Open points
 
 - `POINT OUVERT`: revocation of tokens before `exp`, to decide later.
-- `POINT OUVERT`: rate limiting of login attempts, deferred to slice 9b, which
-  is mandatory before any deployment.
+- `POINT OUVERT`: login attempts are not rate limited yet. This is the
+  subject of slice 9b, and it blocks any deployment.
+- `POINT OUVERT`: the protection of R19 against an unreadable body is local
+  to `AuthController`. A global protection is needed before the admin
+  endpoints that receive a JSON body (slices 10 and 11d).
 - `POINT OUVERT`: give every 403 the same generic JSON body instead of
   Boot's `/error` body, in slice 10 or 13.
-- `POINT OUVERT`: the browser check of the `__Host-` cookies (Q6), done by
-  hand by the admin, is not recorded yet.
