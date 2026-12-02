@@ -1,14 +1,14 @@
 # 0012 - Admin authentication
 
 Date: 2026-11-29
-Status: Accepted (slice 9, groups B to E; browser check recorded)
+Status: Accepted (slice 9)
 
 ## Context
 
-Slice 9 lets the single admin sign in. Group B verifies the JWT that the
-browser sends back in the `__Host-portfolio_auth` cookie. Group C issues that
-cookie (login), protects state-changing requests with a CSRF cookie, adds the
-logout and rotates the CSRF token. Group D adds the frontend side: the
+Slice 9 lets the single admin sign in. The backend verifies the JWT that the
+browser sends back in the `__Host-portfolio_auth` cookie, issues that cookie
+(login), protects state-changing requests with a CSRF cookie, adds the logout
+and rotates the CSRF token. The frontend side adds the
 document CSP, a guard on the dev proxy, the auth service and the login form
 (note k).
 
@@ -293,7 +293,7 @@ Cookie attributes, read in the developer tools of both browsers, conform:
 `__Host-` prefix accepted, Secure, SameSite Strict, Path `/`, no Domain. No
 cookie is rejected.
 
-### Questions settled in group C
+### Questions settled for the login, CSRF and logout
 
 - Q1: the failure code stays `invalid_credentials`.
 - Q2: a missing, empty or over-72-byte field is the generic 401; an
@@ -442,7 +442,7 @@ Limits of the frontend:
   derives a missing `iat` from `exp - 1 s` before any validator runs
   (`OBSERVE`), so a validator can never see it absent. Requiring it would add
   no security: only the holder of the secret can sign, and it could add an
-  `iat` anyway. The guarantee moves to issuance: group C tests that the issued
+  `iat` anyway. The guarantee moves to issuance: a login test checks that the issued
   token carries `iat`, `exp`, `sub` and `iss`. Characterized by
   `tokenWithoutIssuedAtIsAcceptedBecauseSpringDerivesIt`.
 
@@ -494,7 +494,8 @@ Limits of the frontend:
   `CsrfRotationTest#oldTokenInHeaderWithTheNewCookieIsForbidden`; no rotation
   existed yet for `CsrfRotationTest#failedLoginDoesNotTouchTheCsrfCookie`.
   `LoginTimingTest` was first red on a missing bean, never on its assertions.
-  Their proof comes from the mutations of group E.
+  Their proof comes from the mutations recorded in
+  `docs/slice9-requirements.md`.
 
 ## Mutations
 
