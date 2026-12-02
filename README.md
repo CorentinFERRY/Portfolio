@@ -286,10 +286,10 @@ that never shows the value:
 - `PORTFOLIO_AUTH_TOKEN_TTL_MINUTES`: optional, session lifetime, defaults to
   30 minutes; from 5 to 120
 - `PORTFOLIO_AUTH_LOGIN_MAX_FAILURES`: optional, failed login attempts counted
-  in one window before the next attempt is refused, defaults to 3 when unset;
-  from 3 to 100
+  in one window before the next attempt is refused, defaults to 3 when unset
+  or empty; from 3 to 100
 - `PORTFOLIO_AUTH_LOGIN_WINDOW_MINUTES`: optional, length of that window in
-  minutes, defaults to 15 when unset; from 1 to 60
+  minutes, defaults to 15 when unset or empty; from 1 to 60
 
 Generate the password hash with `htpasswd`, from the `apache2-utils` package
 on Debian and Ubuntu, or `httpd-tools` on Fedora. It prompts for the password,
