@@ -1,6 +1,8 @@
 package io.github.corentinferry.auth;
 
 import io.github.corentinferry.config.LoginLimitProperties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
@@ -18,12 +20,15 @@ import java.time.Instant;
 @Service
 public class LoginAttemptLimiter {
 
+	private static final Logger LOG = LoggerFactory.getLogger(LoginAttemptLimiter.class);
+
 	private final int failureLimit;
 	private final Duration window;
 	private final Clock clock;
 
 	private int failures;
 	private Instant windowStart;
+	private boolean blockReported;
 
 	public LoginAttemptLimiter(LoginLimitProperties properties, Clock clock) {
 		this.failureLimit = properties.failureLimit();
@@ -42,9 +47,11 @@ public class LoginAttemptLimiter {
 		if (windowStart != null && !now.isBefore(windowStart.plus(window))) {
 			failures = 0;
 			windowStart = null;
+			blockReported = false;
 		}
 		// A refused attempt changes nothing: the block ends with the window.
 		if (failures >= failureLimit) {
+			reportBlockOnce();
 			return false;
 		}
 		if (failures == 0) {
@@ -52,6 +59,20 @@ public class LoginAttemptLimiter {
 		}
 		failures++;
 		return true;
+	}
+
+	/**
+	 * One WARN per block, at its first refused attempt (ADR 0013, Q7): the
+	 * N-th reserved place may still turn out a success, so only a refusal
+	 * proves the block. Fixed text, configuration only: no username, password
+	 * or address. Called inside tryAcquire, so that two simultaneous refusals
+	 * cannot both report.
+	 */
+	private void reportBlockOnce() {
+		if (!blockReported) {
+			blockReported = true;
+			LOG.warn("Login attempts blocked: limit of {} attempts per {} reached", failureLimit, window);
+		}
 	}
 
 	/** A successful login resets the counter (R14): its own reserved attempt included. */
