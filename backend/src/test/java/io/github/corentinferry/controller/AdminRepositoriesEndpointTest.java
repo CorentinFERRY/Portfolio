@@ -23,6 +23,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.MockMvcPrint;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -51,6 +52,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -68,10 +70,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * <p>Every test sets the selection and the answer of the GitHub client it
  * relies on. The status matcher shows the cause chain of the resolved
  * exception, masked, and only when the status is wrong.
+ *
+ * <p>MockMvc does not print: on a failure it would write the whole response,
+ * witness included, to the output that the test reports capture (R22).
  */
 @ActiveProfiles("test")
 @SpringBootTest
-@AutoConfigureMockMvc
+@AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 @Import(FixedClockConfig.class)
 class AdminRepositoriesEndpointTest {
 
@@ -240,7 +245,7 @@ class AdminRepositoriesEndpointTest {
 	void githubUnavailableIs503WithoutInternalDetails(RuntimeException failure) throws Exception {
 		when(githubApiClient.listPublicRepositories()).thenThrow(failure);
 
-		MvcResult result = mockMvc.perform(getAsAdmin()).andReturn();
+		MvcResult result = performMasked(getAsAdmin());
 
 		assertGenericFailure(result, 503, UNAVAILABLE_BODY, failure);
 	}
@@ -251,7 +256,7 @@ class AdminRepositoriesEndpointTest {
 	void otherGithubFailuresAre502WithoutInternalDetails(RuntimeException failure) throws Exception {
 		when(githubApiClient.listPublicRepositories()).thenThrow(failure);
 
-		MvcResult result = mockMvc.perform(getAsAdmin()).andReturn();
+		MvcResult result = performMasked(getAsAdmin());
 
 		assertGenericFailure(result, 502, ERROR_BODY, failure);
 	}
@@ -305,6 +310,20 @@ class AdminRepositoriesEndpointTest {
 		checks.add(() -> assertNull(result.getResponse().getHeader(HttpHeaders.RETRY_AFTER),
 				"Retry-After must not reveal the upstream rate limit"));
 		assertAll(checks.stream());
+	}
+
+	/**
+	 * MockMvc rethrows an exception that no handler resolved, before any
+	 * masked assertion runs, and its message quotes the witness. The failure
+	 * keeps the masked cause chain only, not the exception itself, so that no
+	 * report shows the raw message (R22).
+	 */
+	private MvcResult performMasked(MockHttpServletRequestBuilder request) {
+		try {
+			return mockMvc.perform(request).andReturn();
+		} catch (Exception exception) {
+			return fail(() -> "request failed before any assertion: " + mask(causeChain(exception)));
+		}
 	}
 
 	/** The status, with the cause chain of the resolved exception when it is wrong. */
