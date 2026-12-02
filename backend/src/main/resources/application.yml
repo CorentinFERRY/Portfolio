@@ -30,3 +30,7 @@ portfolio:
     admin-password-hash: ${PORTFOLIO_ADMIN_PASSWORD_HASH:}
     jwt-secret: ${PORTFOLIO_AUTH_JWT_SECRET:}
     token-ttl-minutes: ${PORTFOLIO_AUTH_TOKEN_TTL_MINUTES:30}
+    login-limit:
+      # No default here: LoginLimitProperties holds the only one (3 and 15).
+      max-failures: ${PORTFOLIO_AUTH_LOGIN_MAX_FAILURES:}
+      window-minutes: ${PORTFOLIO_AUTH_LOGIN_WINDOW_MINUTES:}
