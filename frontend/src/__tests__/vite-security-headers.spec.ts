@@ -9,8 +9,8 @@ const configFile = resolve(frontendRoot, 'vite.config.ts')
 
 const EXPECTED_DOCUMENT_CSP =
   "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; " +
-  "img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; " +
-  "form-action 'self'; frame-ancestors 'none'"
+  "img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; " +
+  "form-action 'none'; frame-ancestors 'none'"
 
 type ServerHeaders = ResolvedConfig['server']['headers']
 

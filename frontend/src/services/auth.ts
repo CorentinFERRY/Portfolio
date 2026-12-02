@@ -1,0 +1,125 @@
+import axios from 'axios'
+
+/**
+ * Admin authentication against the backend. The only module that talks to
+ * the auth endpoints; components only see the typed errors below, which
+ * carry neither the server response nor the axios error, so no server text
+ * can reach the screen.
+ */
+
+export interface Credentials {
+  username: string
+  password: string
+}
+
+export interface AdminIdentity {
+  username: string
+}
+
+/** The backend refused the credentials (any 401 on login). */
+export class InvalidCredentialsError extends Error {
+  constructor() {
+    super('Invalid credentials')
+    this.name = 'InvalidCredentialsError'
+  }
+}
+
+/** Any other failure: CSRF refusal, server error, network error, bad body. */
+export class AuthUnavailableError extends Error {
+  constructor() {
+    super('Authentication is unavailable')
+    this.name = 'AuthUnavailableError'
+  }
+}
+
+// The backend names its CSRF cookie __Host-XSRF-TOKEN, while axios looks for
+// XSRF-TOKEN by default. The header name is the axios default, kept explicit
+// as the contract with the backend. axios sends it on same-origin requests
+// only.
+const http = axios.create({
+  baseURL: '/api/auth',
+  xsrfCookieName: '__Host-XSRF-TOKEN',
+  xsrfHeaderName: 'X-XSRF-TOKEN',
+})
+
+function statusOf(error: unknown): number | undefined {
+  return axios.isAxiosError(error) ? error.response?.status : undefined
+}
+
+/** Asks the backend for a CSRF cookie (204, no body). */
+export async function fetchCsrf(): Promise<void> {
+  try {
+    await http.get('/csrf')
+  } catch {
+    throw new AuthUnavailableError()
+  }
+}
+
+// The backend clears the CSRF cookie after a successful login or logout.
+// The new token is fetched right away; if that fails, the action itself has
+// still succeeded, and the next action fetches a token first anyway.
+async function refreshCsrfAfterRotation(): Promise<void> {
+  try {
+    await fetchCsrf()
+  } catch {
+    // Deliberately ignored, see above.
+  }
+}
+
+/**
+ * Signs the admin in. A failed login (401) leaves the CSRF token valid, so
+ * no new token is fetched after it.
+ */
+export async function login(credentials: Credentials): Promise<void> {
+  await fetchCsrf()
+  try {
+    await http.post('/login', {
+      username: credentials.username,
+      password: credentials.password,
+    })
+  } catch (error) {
+    if (statusOf(error) === 401) {
+      throw new InvalidCredentialsError()
+    }
+    throw new AuthUnavailableError()
+  }
+  await refreshCsrfAfterRotation()
+}
+
+/** Signs the admin out; the backend clears the auth cookie. */
+export async function logout(): Promise<void> {
+  await fetchCsrf()
+  try {
+    await http.post('/logout')
+  } catch {
+    throw new AuthUnavailableError()
+  }
+  await refreshCsrfAfterRotation()
+}
+
+function isAdminIdentity(data: unknown): data is AdminIdentity {
+  return (
+    typeof data === 'object' &&
+    data !== null &&
+    !Array.isArray(data) &&
+    typeof (data as { username?: unknown }).username === 'string' &&
+    (data as { username: string }).username.length > 0
+  )
+}
+
+/** Returns the signed-in admin, or null when signed out (401). */
+export async function me(): Promise<AdminIdentity | null> {
+  let data: unknown
+  try {
+    data = (await http.get<unknown>('/me')).data
+  } catch (error) {
+    if (statusOf(error) === 401) {
+      return null
+    }
+    throw new AuthUnavailableError()
+  }
+  if (!isAdminIdentity(data)) {
+    throw new AuthUnavailableError()
+  }
+  return { username: data.username }
+}

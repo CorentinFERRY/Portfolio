@@ -77,9 +77,13 @@ The API sets its headers in `SecurityConfig` through Spring Security.
 - `LIMITE`: no mutation removes the headers on error responses only. Error
   coverage comes from the mutations that remove a header everywhere, which
   also turn the 403, 500, 502 and 503 header tests red.
-- `LIMITE`: 401 and 404 are not reachable today (no authentication,
-  `Http403ForbiddenEntryPoint`, and `denyAll` before route resolution). They
-  are tested in slice 9.
+- Handled in slice 9 (was `LIMITE`: 401 and 404 were not reachable without
+  authentication). The protected paths answer a generic 401
+  (`AuthMeSecurityTest#missingCookieIsGenericUnauthorized`,
+  `AdminPathSecurityTest#unknownAdminRouteWithoutCookieIsGenericUnauthorized`),
+  and an authenticated request to an unknown admin route answers a generic
+  404 (`AdminPathSecurityTest#unknownAdminRouteWhenAuthenticatedIsNotFoundWithoutDetail`).
+  See `0012-admin-authentication.md`.
 
 ### CORS
 
@@ -91,7 +95,8 @@ The API sets its headers in `SecurityConfig` through Spring Security.
   and a trailing slash are rejected at startup with a fixed message that never
   echoes the value.
 - Only `GET` is allowed, and `setAllowCredentials(false)` is explicit: the
-  authentication cookie of slice 9 must revisit it on purpose.
+  authentication cookie is same-origin and never travels cross-origin
+  (`0012-admin-authentication.md`, `AuthCorsConfigTest`).
 - The configuration is registered on `/api/**` even when the list is empty, so
   every cross-origin request gets an explicit 403 by default.
 - The source is passed to `.cors(...)` directly, not published as a bean.
@@ -110,7 +115,9 @@ The API sets its headers in `SecurityConfig` through Spring Security.
   request with `Origin: http://127.0.0.1:5173` stays same-origin for Spring.
   If `changeOrigin` were enabled, the `Host` would become the backend's and
   such a request would become a CORS request, rejected unless that origin is
-  listed. To revisit in slice 9, when non-GET requests arrive.
+  listed. The non-GET requests of the admin login keep `changeOrigin` off:
+  `vite-proxy.spec.ts` guards it (see note k of
+  `0012-admin-authentication.md`).
 
 ### Preflight outside `/api/**` (MB9)
 
@@ -148,7 +155,8 @@ no-referrer`, `X-Content-Type-Options: nosniff` and `X-Frame-Options: DENY`.
 the inline styles injected by HMR, stays reserved to dev.
 
 The document CSP is
-`default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`.
+`default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
+(`base-uri` and `form-action` were `'self'` in slice 8, see below).
 Each directive:
 
 - `default-src 'self'`: the fallback for any fetch directive not listed. The
@@ -168,14 +176,14 @@ Each directive:
   through the proxy, and never the GitHub API. In dev it also covers the HMR
   WebSocket (checked manually by the owner).
 - `object-src 'none'`: no plugin content.
-- `base-uri 'self'`: a `<base>` element cannot point relative URLs to another
-  origin.
-- `form-action 'self'`: a form can only submit to the application's own
-  origin.
-- `POINT OUVERT` on `base-uri` and `form-action`: `'self'` was chosen in
-  anticipation of a login form on the same origin (slice 9). Today the page
-  has neither `<base>` nor `<form>`, so `'none'` would have the same effect
-  and would be stricter. To revisit in slice 9.
+- `base-uri 'none'`: the page has no `<base>` element, so none is allowed.
+- `form-action 'none'`: no form may submit by navigation. The login form of
+  slice 9 has no `action` attribute and is submitted by script, which this
+  directive does not restrict.
+- Handled in slice 9 (was `POINT OUVERT`): slice 8 chose `'self'` for
+  `base-uri` and `form-action` in anticipation of a login form on the same
+  origin. Slice 9 submits that form by script, so both directives are now
+  `'none'`, the stricter value, see `0012-admin-authentication.md`.
 - `frame-ancestors 'none'`: no page may frame the application.
 
 The fetch directives equal to the `default-src` fallback are written out so
@@ -220,8 +228,9 @@ forbids `document.write`, `setHTMLUnsafe`, `createContextualFragment` and
 
 ### Open points
 
-- `POINT OUVERT`: `base-uri 'self'` and `form-action 'self'` in the document
-  CSP, to revisit in slice 9 (see "Document CSP").
+- Handled in slice 9 (was `POINT OUVERT`): `base-uri` and `form-action` of
+  the document CSP are now `'none'` (see "Document CSP" and
+  `0012-admin-authentication.md`).
 - Handled in slice 8b (was `POINT OUVERT`): `CachingGithubApiClient` made a
   blocking call on `commonPool`, reachable from the public endpoint. Loads now
   run on a dedicated bounded executor and the wait is bounded, see
@@ -254,8 +263,13 @@ forbids `document.write`, `setHTMLUnsafe`, `createContextualFragment` and
 - The document has a strict CSP in dev and preview. Any external resource,
   inline script or inline style needs a deliberate change of
   `security-headers.ts`, caught by the tests.
-- Slice 9 must revisit `allowCredentials`, `changeOrigin`, `base-uri` and
-  `form-action` in the document CSP, and 401/404 tests.
+- Handled in slice 9 (was "Slice 9 must revisit"), see
+  `0012-admin-authentication.md`: `allowCredentials` stays `false`, with
+  CORS unchanged ("CORS, headers, session and logs of the auth routes",
+  `AuthCorsConfigTest`); `changeOrigin` stays off, guarded by
+  `vite-proxy.spec.ts` ("Frontend (note k)"); `base-uri` and `form-action`
+  are `'none'` in the document CSP ("Document CSP" above and note k); 401
+  and 404 are tested (`AuthMeSecurityTest`, `AdminPathSecurityTest`).
   Slice 13 must copy `DOCUMENT_CSP` and provide HTTPS in production, with
   HSTS, on which the `Secure` cookie of slice 9 depends. Slice 8b handled
   the blocking call on `commonPool` (see `0011-github-load-executor.md`).
