@@ -43,6 +43,14 @@ class AuthLoggingTest {
 
 	private static final String WRONG_PASSWORD = TestAdminPassword.PASSWORD + "-wrong";
 	private static final String JWT_PREFIX = "eyJ";
+	/**
+	 * Starts the fixed witness password of the unreadable body. A parser may
+	 * quote only a prefix of an unquoted token: the random password can hold a
+	 * "-" that ends the token, so searching it whole would miss the leak.
+	 */
+	private static final String WITNESS_MARKER = "authlogleakprobe";
+	/** Letters and digits only, so a parser reads it as one token. */
+	private static final String WITNESS_PASSWORD = WITNESS_MARKER + "7Qm2Xv9Kp4";
 
 	@LocalServerPort
 	private int port;
@@ -82,9 +90,9 @@ class AuthLoggingTest {
 		assertStatus(403, http.post(AuthHttp.LOGIN, AuthHttp.JSON,
 				AuthHttp.loginJson(TestJwts.ADMIN_USERNAME, TestAdminPassword.PASSWORD), null, null));
 		// An unquoted token: a JSON parser that quotes the offending token in its
-		// error message would put the password in that message.
+		// error message would put the password, or a prefix of it, in that message.
 		assertStatus(400, http.postWithCsrf(AuthHttp.LOGIN, AuthHttp.JSON,
-				"{\"username\":\"" + TestJwts.ADMIN_USERNAME + "\",\"password\":x" + TestAdminPassword.PASSWORD + "}"));
+				"{\"username\":\"" + TestJwts.ADMIN_USERNAME + "\",\"password\":x" + WITNESS_PASSWORD + "}"));
 		assertStatus(401, http.login(AuthHttp.loginJson(TestJwts.ADMIN_USERNAME,
 				TestAdminPassword.PASSWORD + "x".repeat(72))));
 
@@ -97,6 +105,8 @@ class AuthLoggingTest {
 		assertAll(secrets.entrySet().stream().map(secret -> () ->
 				assertFalse(captured.contains(secret.getValue()), secret.getKey() + " found in the output")));
 		assertFalse(captured.contains(JWT_PREFIX), "a JWT-like value (" + JWT_PREFIX + ") found in the output");
+		assertEquals(0, captured.lines().filter(line -> line.contains(WITNESS_MARKER)).count(),
+				"lines quoting the witness password of the unreadable body");
 	}
 
 	private static void assertStatus(int expected, HttpResponse<String> response) {
