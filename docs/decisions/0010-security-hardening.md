@@ -77,9 +77,13 @@ The API sets its headers in `SecurityConfig` through Spring Security.
 - `LIMITE`: no mutation removes the headers on error responses only. Error
   coverage comes from the mutations that remove a header everywhere, which
   also turn the 403, 500, 502 and 503 header tests red.
-- `LIMITE`: 401 and 404 are not reachable today (no authentication,
-  `Http403ForbiddenEntryPoint`, and `denyAll` before route resolution). They
-  are tested in slice 9.
+- Handled in slice 9 (was `LIMITE`: 401 and 404 were not reachable without
+  authentication). The protected paths answer a generic 401
+  (`AuthMeSecurityTest#missingCookieIsGenericUnauthorized`,
+  `AdminPathSecurityTest#unknownAdminRouteWithoutCookieIsGenericUnauthorized`),
+  and an authenticated request to an unknown admin route answers a generic
+  404 (`AdminPathSecurityTest#unknownAdminRouteWhenAuthenticatedIsNotFoundWithoutDetail`).
+  See `0012-admin-authentication.md`.
 
 ### CORS
 
@@ -91,7 +95,8 @@ The API sets its headers in `SecurityConfig` through Spring Security.
   and a trailing slash are rejected at startup with a fixed message that never
   echoes the value.
 - Only `GET` is allowed, and `setAllowCredentials(false)` is explicit: the
-  authentication cookie of slice 9 must revisit it on purpose.
+  authentication cookie is same-origin and never travels cross-origin
+  (`0012-admin-authentication.md`, `AuthCorsConfigTest`).
 - The configuration is registered on `/api/**` even when the list is empty, so
   every cross-origin request gets an explicit 403 by default.
 - The source is passed to `.cors(...)` directly, not published as a bean.
@@ -110,7 +115,9 @@ The API sets its headers in `SecurityConfig` through Spring Security.
   request with `Origin: http://127.0.0.1:5173` stays same-origin for Spring.
   If `changeOrigin` were enabled, the `Host` would become the backend's and
   such a request would become a CORS request, rejected unless that origin is
-  listed. To revisit in slice 9, when non-GET requests arrive.
+  listed. The non-GET requests of the admin login keep `changeOrigin` off:
+  `vite-proxy.spec.ts` guards it (see note k of
+  `0012-admin-authentication.md`).
 
 ### Preflight outside `/api/**` (MB9)
 
