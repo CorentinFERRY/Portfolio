@@ -269,6 +269,65 @@ Optional CORS variable:
   a trailing slash, a query or a fragment stop startup. The Vite dev proxy does
   not need it, because proxied requests are same-origin.
 
+### Admin authentication
+
+Do not deploy before login attempts are rate limited (slice 9b) and HTTPS is
+in place (slice 13).
+
+Variables, checked at startup; an invalid value stops startup with a message
+that never shows the value:
+- `PORTFOLIO_ADMIN_USERNAME`: required, 1 to 64 characters among `A-Z`,
+  `a-z`, `0-9`, `.`, `_` and `-`
+- `PORTFOLIO_ADMIN_PASSWORD_HASH`: required, BCrypt hash of the admin
+  password (`$2a$`, `$2b$` or `$2y$`), cost from 12 to 14
+- `PORTFOLIO_AUTH_JWT_SECRET`: required, Base64 key that signs the session
+  token, at least 32 bytes once decoded. Anyone who knows it can forge an
+  admin session
+- `PORTFOLIO_AUTH_TOKEN_TTL_MINUTES`: optional, session lifetime, defaults to
+  30 minutes; from 5 to 120
+
+Generate the password hash with `htpasswd`, from the `apache2-utils` package
+on Debian and Ubuntu, or `httpd-tools` on Fedora. It prompts for the password,
+so the password never enters the shell history:
+
+```sh
+htpasswd -nBC 12 ''
+```
+
+It prints `:$2y$12$...`, for an empty username. Remove the leading `:`, and
+write the value between single quotes in the environment file, because the
+hash contains `$` signs and the file is loaded by the shell:
+
+```sh
+PORTFOLIO_ADMIN_PASSWORD_HASH='$2y$12$...'
+```
+
+Generate the JWT secret (32 random bytes, Base64):
+
+```sh
+openssl rand -base64 32
+```
+
+Routes, under `/api/auth`:
+- `GET /api/auth/csrf`: public, answers 204 and sets the CSRF cookie
+- `POST /api/auth/login`: public, CSRF protected, JSON
+  `{"username","password"}`; 204 with the session cookie, or 401
+  `{"error":"invalid_credentials"}`
+- `POST /api/auth/logout`: public, CSRF protected, answers 204 and clears the
+  session cookie
+- `GET /api/auth/me`: authenticated, answers 200 `{"username"}`, or 401
+  `{"error":"unauthorized"}`
+
+`/api/admin/**` requires the session cookie. Two cookies, both `Secure`,
+`SameSite=Strict`, `Path=/` and without `Domain`, as the `__Host-` prefix
+requires:
+- `__Host-portfolio_auth`: the signed session token, `HttpOnly`, with a
+  `Max-Age` equal to the session lifetime
+- `__Host-XSRF-TOKEN`: the CSRF token, readable by the frontend, which sends
+  it back in the `X-XSRF-TOKEN` header
+
+Decisions and limits are in `docs/decisions/0012-admin-authentication.md`.
+
 Never commit `.env` files. Tokens must never appear in frontend, logs, API responses, tests or Git history.
 
 ## GitHub client cache
