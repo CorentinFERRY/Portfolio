@@ -87,6 +87,7 @@ Rules:
 
 - Never commit or push directly to `main` or `develop`. Always work on a feature branch.
 - Feature branches are merged into `develop` through a pull request, squash merged, with the pull request title written as a Conventional Commit.
+- A pull request title is 66 characters at most, 65 from pull request 100 on. The squash commit subject is the title followed by ` (#NN)`, and `check-commits.sh` checks that whole subject against the 72-character limit of section 7.
 - Release and hotfix merges use a message of the form `chore(release): x.y.z`.
 - Never run `git push --force`, `git reset --hard` on shared history, or merge a branch yourself. I review and merge.
 - Never commit or push without my approval, unless I explicitly say otherwise for the session.
