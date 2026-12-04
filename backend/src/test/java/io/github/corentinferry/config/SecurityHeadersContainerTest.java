@@ -17,6 +17,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.when;
+import static testsupport.ExpectedSecurityHeaders.API_CSP;
 
 /**
  * Proves the security headers on responses written by a real servlet
@@ -25,9 +26,6 @@ import static org.mockito.Mockito.when;
 @ActiveProfiles("test")
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 class SecurityHeadersContainerTest {
-
-	private static final String API_CSP =
-			"default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
 	@LocalServerPort
 	private int port;

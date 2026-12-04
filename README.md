@@ -324,7 +324,28 @@ Routes, under `/api/auth`:
 - `GET /api/auth/me`: authenticated, answers 200 `{"username"}`, or 401
   `{"error":"unauthorized"}`
 
-`/api/admin/**` requires the session cookie. Two cookies, both `Secure`,
+Routes, under `/api/admin`, where a repository is identified by its GitHub id:
+- `GET /api/admin/repositories`: every repository GitHub returns, with
+  `id`, `name`, `description`, `language`, `pushedAt` and `selected`, newest
+  push first; 503 `{"error":"github_unavailable"}` or 502
+  `{"error":"github_error"}` when GitHub fails
+- `PUT /api/admin/repositories/{id}/selection`: adds the repository to the
+  published selection; 204, also when it is already selected, 400
+  `{"error":"invalid_request"}` for an invalid id, 404
+  `{"error":"repository_not_found"}` when the id is not one of my
+  repositories, or the same 503 and 502; nothing is written when it refuses
+- `DELETE /api/admin/repositories/{id}/selection`: removes the repository
+  from the selection; 204, also when it was not selected, or 400
+  `{"error":"invalid_request"}`; GitHub is never called
+
+A change of the selection shows on the next `GET /api/projects`. Without a
+valid session cookie, an admin route answers 401 `{"error":"unauthorized"}`;
+a `PUT` or `DELETE` without the CSRF token answers 403, since the CSRF check
+runs first.
+
+`/api/admin/**` requires the session cookie, and its `PUT` and `DELETE`
+routes also require the CSRF token. A request from another origin is refused,
+even from an origin of the CORS allow list. Two cookies, both `Secure`,
 `SameSite=Strict`, `Path=/` and without `Domain`, as the `__Host-` prefix
 requires:
 - `__Host-portfolio_auth`: the signed session token, `HttpOnly`, with a
@@ -342,6 +363,11 @@ kept in memory and restarts from zero when the backend restarts.
 
 Decisions and limits are in `docs/decisions/0012-admin-authentication.md` and
 `docs/decisions/0013-login-rate-limiting.md`.
+
+On every route, an unreadable or invalid JSON body and an unsupported
+`Content-Type` get 400 `{"error":"invalid_request"}`, never 415, and nothing
+the client sent reaches the logs or the answer
+(`docs/decisions/0014-invalid-request-handling.md`).
 
 Never commit `.env` files. Tokens must never appear in frontend, logs, API responses, tests or Git history.
 

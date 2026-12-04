@@ -510,5 +510,6 @@ counts are recorded in `docs/slice9-requirements.md`, not copied here.
 - `POINT OUVERT`: the protection of R19 against an unreadable body is local
   to `AuthController`. A global protection is needed before the admin
   endpoints that receive a JSON body (slices 10 and 11d).
+  Settled by `docs/decisions/0014-invalid-request-handling.md`.
 - `POINT OUVERT`: give every 403 the same generic JSON body instead of
   Boot's `/error` body, in slice 10 or 13.

@@ -18,6 +18,9 @@ logging:
     # At DEBUG it writes the submitted username of an unknown user, which may
     # be a password typed in the wrong field.
     org.springframework.security.authentication.dao.DaoAuthenticationProvider: INFO
+    # At WARN it writes "Resolved [<exception>]", whose message may quote what
+    # the client sent; InvalidRequestAdvice handles the body cases (ADR 0014).
+    org.springframework.web.servlet.mvc.support.DefaultHandlerExceptionResolver: ERROR
 github:
   api-base-url: ${GITHUB_API_BASE_URL:https://api.github.com}
   connect-timeout: ${GITHUB_CONNECT_TIMEOUT_MS:3000}

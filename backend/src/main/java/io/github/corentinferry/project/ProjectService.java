@@ -44,8 +44,7 @@ public class ProjectService {
 					htmlUrl, httpsUrl(repository.homepage()), repository.language(), repository.pushedAt()));
 		}
 		return projects.stream()
-				.sorted(Comparator.comparing(ProjectResponse::pushedAt,
-						Comparator.nullsLast(Comparator.reverseOrder())))
+				.sorted(Comparator.comparing(ProjectResponse::pushedAt, PushedAtOrder.NEWEST_FIRST))
 				.toList();
 	}
 

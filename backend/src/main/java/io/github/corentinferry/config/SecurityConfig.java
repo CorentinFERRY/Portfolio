@@ -157,6 +157,12 @@ public class SecurityConfig {
 		// credentials stay disallowed on purpose (AuthCorsConfigTest).
 		configuration.setAllowCredentials(false);
 		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+		// The admin dashboard is served from the same origin, so no other site,
+		// even a listed one, may read or call the admin routes. A configuration
+		// without any origin rejects every cross-origin request with a 403; the
+		// first registered pattern that matches wins, so it must come before
+		// /api/**. A same-origin request is not CORS and is not affected.
+		source.registerCorsConfiguration("/api/admin/**", new CorsConfiguration());
 		// Registered even when the list is empty: an empty configuration rejects
 		// every cross-origin request with an explicit 403, whereas a missing one
 		// would let the request through without CORS headers.

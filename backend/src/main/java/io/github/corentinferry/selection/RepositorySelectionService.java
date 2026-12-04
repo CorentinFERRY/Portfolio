@@ -32,11 +32,13 @@ public class RepositorySelectionService {
 	}
 
 	/**
-	 * Ignores unknown ids so unpublishing an absent selection is harmless.
+	 * Ignores unknown ids so unpublishing an absent selection is harmless. A
+	 * single delete statement rather than a read then a delete: a row removed
+	 * meanwhile by a concurrent request deletes 0 rows instead of failing.
 	 */
 	@Transactional
 	public void remove(long githubId) {
-		repository.findById(githubId).ifPresent(repository::delete);
+		repository.deleteSelection(githubId);
 	}
 
 	/**

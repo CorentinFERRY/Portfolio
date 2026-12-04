@@ -16,6 +16,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static testsupport.ExpectedSecurityHeaders.API_CSP;
 
 /**
  * R20: every answer of the auth routes carries the API security headers,
@@ -29,9 +30,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import(FixedClockConfig.class)
 class AuthSecurityHeadersTest {
-
-	private static final String API_CSP =
-			"default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
 	@LocalServerPort
 	private int port;

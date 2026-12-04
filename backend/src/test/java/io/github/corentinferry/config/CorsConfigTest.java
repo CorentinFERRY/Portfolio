@@ -21,6 +21,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static testsupport.ExpectedSecurityHeaders.API_CSP;
 
 /**
  * Proves the CORS policy for a configured allow list: listed origins may read
@@ -38,8 +39,6 @@ class CorsConfigTest {
 	private static final String ALLOWED_ORIGIN = "https://portfolio.example";
 	private static final String UNLISTED_ORIGIN = "https://unlisted.example";
 	private static final String CORS_REJECTION_BODY = "Invalid CORS request";
-	private static final String API_CSP =
-			"default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
 	@Autowired
 	private MockMvc mockMvc;

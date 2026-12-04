@@ -17,6 +17,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.when;
+import static testsupport.ExpectedSecurityHeaders.API_CSP;
 
 /**
  * Proves, in a real servlet container, that an empty allow list still
@@ -31,9 +32,6 @@ import static org.mockito.Mockito.when;
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
 		properties = "portfolio.cors.allowed-origins=")
 class CorsDefaultConfigTest {
-
-	private static final String API_CSP =
-			"default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
 	@LocalServerPort
 	private int port;

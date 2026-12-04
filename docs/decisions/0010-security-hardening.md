@@ -99,6 +99,15 @@ The API sets its headers in `SecurityConfig` through Spring Security.
   (`0012-admin-authentication.md`, `AuthCorsConfigTest`).
 - The configuration is registered on `/api/**` even when the list is empty, so
   every cross-origin request gets an explicit 403 by default.
+- Slice 10: the admin routes are out of CORS. A configuration without any
+  origin is registered on `/api/admin/**` before `/api/**`: the source applies
+  the first registered pattern that matches, so the order is what keeps
+  `/api/**` from applying. Even a listed origin gets a 403 without
+  `Access-Control-Allow-Origin` there, on a GET as on a preflight. The admin
+  dashboard is served from the same origin, which is not a CORS request and
+  is not affected (`AdminRepositoriesCorsTest`, mutation MR11 in
+  `docs/slice10-requirements.md`). `GET /api/auth/me` still falls under
+  `/api/**`, a debt for slice 10b.
 - The source is passed to `.cors(...)` directly, not published as a bean.
   `DEDUIT` from the jar: Spring Security applies `cors(withDefaults())` as soon
   as a bean of type `UrlBasedCorsConfigurationSource` exists, so with a bean,

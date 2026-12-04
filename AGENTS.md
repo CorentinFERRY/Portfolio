@@ -68,7 +68,7 @@ Rules:
 - Long-running processes, such as a smoke test, are started as a single process (for example `java -jar` on the packaged jar); capture its PID, stop that PID only, then verify that the port is free.
 - **After showing failing tests, end your message with a question asking for my approval and do nothing else until I answer.** A tool result visible on the screen is not a message to me.
 - My configuration denies `git commit`, `git push` and `git reset`. I commit and push myself. Stage files by explicit path only, never with `git add -A`, `git add .` or another all option; then give me the exact commit command and stop.
-- For a mutation proof, start with a clean working tree and an empty `git diff`. Edit only with the edit tool, run only the named test class, show the failing test and its message, then restore with `git restore --worktree <path>` only, never the staged area, and show an empty `git diff` again.
+- For a mutation proof, start with a clean working tree and an empty `git diff`. Edit only with the edit tool, run only the named test class, show the failing test and its message, then restore with `git restore --worktree <path>` only, never the staged area, and show an empty `git diff` again. Empty `target/surefire-reports` before each mutation, read the cause of the failure in the report, and number every mutation in `HANDOFF.md`.
 - Never rewrite the ending of a file with a script: use the edit tool, and end every file with a single newline.
 - Announce every network access in the chat with its exact URL and purpose before the permission window.
 - The final message of a slice gives the requirement table with the test that proves each row.
@@ -91,6 +91,8 @@ Rules:
 - Release and hotfix merges use a message of the form `chore(release): x.y.z`.
 - Never run `git push --force`, `git reset --hard` on shared history, or merge a branch yourself. I review and merge.
 - Never commit or push without my approval, unless I explicitly say otherwise for the session.
+- No commit hash of the feature branch in a committed document or in the pull request description, since it disappears with the squash.
+- Run the backend full build before the pull request is opened.
 
 Procedures that satisfy the commit message rules, tested in a throwaway sandbox:
 
@@ -132,6 +134,11 @@ Examples: `feat(github): add repository client with token from env`, `test(api):
 - Security behaviours must have tests (see section 9).
 - **Never modify, weaken, skip or delete an existing test to make it pass. If a test you wrote fails, stop and tell me instead of editing the assertion.** If a test seems wrong, stop and explain why, then wait for my decision.
 - Do not lower coverage. Coverage is an indicator, not a goal: do not write meaningless tests to raise it.
+- Leak tests use a fixed witness value containing a marker, never a random value, and also search for a fragment of it.
+- A failure message shows the whole exception cause chain down to the root cause, built only when the test fails.
+- A test sets every property and variable it reads; it never relies on a default.
+- A loop of assertions starts with a non-emptiness check.
+- An assertion that is never evaluated proves nothing: each requirement must be seen red under a mutation, killed by the test that targets it.
 
 ## 9. Security (non-negotiable)
 

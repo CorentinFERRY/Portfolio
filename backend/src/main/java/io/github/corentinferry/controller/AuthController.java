@@ -13,12 +13,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
-import org.springframework.web.HttpMediaTypeNotSupportedException;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -33,7 +30,6 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
 	private static final ErrorBody INVALID_CREDENTIALS = new ErrorBody("invalid_credentials");
-	private static final ErrorBody INVALID_REQUEST = new ErrorBody("invalid_request");
 	private static final ErrorBody TOO_MANY_ATTEMPTS = new ErrorBody("too_many_attempts");
 
 	private final AdminAuthService authService;
@@ -102,16 +98,6 @@ public class AuthController {
 	@GetMapping("/api/auth/me")
 	public MeResponse me(Authentication authentication) {
 		return new MeResponse(authentication.getName());
-	}
-
-	/**
-	 * A body that is not a JSON object, or not sent as JSON. Local to this
-	 * controller, and generic: Spring's default answer would go through /error
-	 * and could describe what the parser rejected.
-	 */
-	@ExceptionHandler({HttpMessageNotReadableException.class, HttpMediaTypeNotSupportedException.class})
-	ResponseEntity<ErrorBody> invalidRequest() {
-		return error(HttpStatus.BAD_REQUEST, INVALID_REQUEST);
 	}
 
 	/**
