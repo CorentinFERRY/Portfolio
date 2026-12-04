@@ -140,3 +140,54 @@ mutations are in `docs/slice10-requirements.md`.
 - The race was only run on H2. Under PostgreSQL, a concurrent insert not yet
   committed makes the second insert wait, then fail with the same 23505; not
   run.
+
+## Amendment: slice 10, group 4 (2026-12-04)
+
+`DELETE /api/admin/repositories/{id}/selection` removes a repository from
+the selection: 204 whether the id was selected or not, without any GitHub
+call. Requirements R36 to R48 and their mutations are in
+`docs/slice10-requirements.md`.
+
+### Decisions
+
+- **One delete statement.** `remove` no longer reads the row and then
+  deletes the loaded entity. It runs
+  `delete from RepositorySelection s where s.githubId = :githubId`, a
+  `@Modifying` query with a bound parameter that returns the number of rows
+  deleted. With a read then a delete, two concurrent removals both load the
+  row; the second one's delete touches 0 rows at flush and fails. MD4
+  restored that code and the deterministic race test observed the cause:
+  Hibernate's `StaleStateException` (`Unexpected row count (expected row
+  count 1 but was 0)`), wrapped in a `StaleObjectStateException` and
+  translated by Spring into `ObjectOptimisticLockingFailureException`,
+  without any `OptimisticLockException`. No handler takes it, so it would be
+  a 500; under MockMvc no status is produced, since MockMvc rethrows the
+  exception, so the 500 itself was not observed. The single statement leaves
+  no window: the second removal deletes 0 rows and gets 204.
+- **The removal no longer depends on `@PostLoad`.** No entity is loaded or
+  built to be deleted. `@PostLoad` is still needed by `delete()` and
+  `deleteAll()` on loaded entities, and stays proven by MP12a.
+- **`flushAutomatically` and `clearAutomatically` are both kept.** The
+  statement bypasses the persistence context. The clear after it stops a
+  removed entity from being served again in the same transaction (MD5). The
+  flush before it keeps an addition still pending in that transaction from
+  being dropped by that clear. Hibernate's own AUTO flush covers that case
+  only in flush mode AUTO: with the attribute removed, the AUTO test stayed
+  green (MD6, the SQL log showing the insert sent before the delete), while
+  the same scenario in flush mode COMMIT lost the addition (MD6b). The
+  attribute forces the flush whatever the mode.
+- **`remove` keeps its own `@Transactional`.** The query needs a
+  transaction, and the controller opens none: without it, the explicit flush
+  fails with `TransactionRequiredException` before the statement runs
+  (MD13).
+
+### Observed
+
+- The CSRF filter runs before the authentication: without the cookie and
+  without the token the DELETE gets 403, and under MD9 (CSRF ignored on
+  `/api/admin/**`) that case became 401.
+
+### Limits
+
+- The race was only run on H2. Under PostgreSQL, the second delete waits
+  for the first one's lock, then deletes 0 rows; not run.

@@ -2,8 +2,9 @@
 
 Date: 2026-12-02
 Slice: 10 (admin selection endpoints), group 1 (global protection of R19),
-group 2 (`GET /api/admin/repositories`, R9 to R22 below) and group 3
-(`PUT /api/admin/repositories/{id}/selection`, R23 to R35 below)
+group 2 (`GET /api/admin/repositories`, R9 to R22 below), group 3
+(`PUT /api/admin/repositories/{id}/selection`, R23 to R35 below) and group 4
+(`DELETE /api/admin/repositories/{id}/selection`, R36 to R48 below)
 
 ## Rule
 
@@ -317,3 +318,137 @@ transaction committed, sends no insert, and no violation occurs. Without
   `LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_ORM_JPA=DEBUG`. A class-level variable
   does not work, since Spring Boot lowercases the names of environment
   variables and logger names are case-sensitive.
+
+## Group 4: `DELETE /api/admin/repositories/{id}/selection`
+
+An authenticated admin removes a repository from the selection: no body,
+the session cookie and the CSRF token required, 204 without a body whether
+the id was selected or not. The checks run in this order: 401 (session),
+403 (CSRF), 400 (id), then the deletion. The id gets the same check as the
+PUT, through the same private `parseId`. GitHub is never called, so neither
+a GitHub failure nor a repository deleted at GitHub can keep a selection.
+The deletion is one statement, `RepositorySelectionRepository#deleteSelection`.
+Mutations of group 4 are numbered MD1 to MD14, plus MD1b, MD2b and MD6b,
+replays against a later test, under the same protocol as group 1, each run
+after the commit it targets. Decisions are in
+`docs/decisions/0006-selection-persistence.md` (amendment of group 4).
+
+The cache question was settled before the code: the cached client holds the
+GitHub list only, keyed by owner, and `ProjectService` reads the selection
+from the database on every request. A PUT or a DELETE is therefore visible
+on the next `GET /api/projects`, without any eviction (R48).
+
+The leak witness, its 4 searched values and the replayable search are those
+of group 3. After every mutation that turned the end-to-end test or a
+witness test red (MD1, MD2b, MD14), and on the whole suite after group 4,
+every count is 0.
+
+### Counts
+
+Backend, the 4 test classes added by group 4 and the 4 classes it extends:
+
+| Class | `@Test` methods (grep) | `@ParameterizedTest` methods (grep) | `@RepeatedTest` methods (grep) | Executed cases (Maven) |
+| --- | --- | --- | --- | --- |
+| `AdminDeselectionEndpointTest` (new) | 6 | 2 | 0 | 15 |
+| `AdminDeselectionSecurityTest` (new) | 5 | 0 | 0 | 5 |
+| `AdminDeselectionRaceTest` (new) | 1 | 0 | 0 | 1 |
+| `SelectionLifecycleEndToEndTest` (new) | 1 | 0 | 0 | 1 |
+| `RepositorySelectionServiceTest` (3 added) | 9 | 1 | 0 | 11 |
+| `RepositorySelectionRepositoryTest` (1 added) | 5 | 0 | 0 | 5 |
+| `AdminRepositoryServiceTest` (1 added) | 6 | 0 | 0 | 6 |
+| `AdminRepositoriesCorsTest` (2 added) | 9 | 0 | 0 | 9 |
+| Group 4 delta | 20 | 2 | 0 | 29 |
+
+Whole backend suite (`./mvnw test`): `Tests run: 653, Failures: 0, Errors: 0,
+Skipped: 0` followed by `BUILD SUCCESS`; 90 surefire reports holding 653
+`<testcase>` elements, none with a `<failure>` or an `<error>`. The group 4
+delta is 29 cases over the group 3 total of 624. No assertion of an existing
+test was changed; `RepositorySelectionService.remove` changed its
+implementation, and its existing tests stayed green.
+
+### Requirements and observed mutations
+
+| # | Requirement | Test | Mutation observed red | State |
+| --- | --- | --- | --- | --- |
+| R36 | A selected id: 204 without a body; JDBC sees its row deleted and the other row kept; GitHub is not called | `AdminDeselectionEndpointTest#deselectsASelectedRepository` | MD2 (`remove` emptied): `the selected row must be deleted ==> expected: <0> but was: <1>`; MD13 (`@Transactional` removed from `remove`): `TransactionRequiredException`; MD1 (GitHub called in `deselect`): `No interactions wanted here` | Red when written (405); proven |
+| R37 | Idempotent: a never selected id and a second DELETE both get 204, rows unchanged | `AdminDeselectionEndpointTest#deselectingANeverSelectedIdIsNoContent`, `#deselectingTwiceIsNoContent` | MD2: the second test, `the row must stay deleted ==> expected: <0> but was: <1>`; MD1 and MD13: both | Proven |
+| R38 | An id selected but no longer returned by GitHub: 204, the row is deleted | `AdminDeselectionEndpointTest#deselectsAnOrphanSelection` | MD2: `the orphan row must be deleted ==> expected: <0> but was: <1>`; MD1; MD13 | Proven |
+| R39 | GitHub is never called, so a GitHub failure never reaches the DELETE: 204 even when the client would throw the witness, with no body and the checks masked | `AdminDeselectionEndpointTest#githubFailureNeverReachesTheDeselection` (2 cases); `AdminRepositoryServiceTest#deselectRemovesWithoutCallingGithub`; `verifyNoInteractions` in R36 to R38 | MD1: 7 red, `NoInteractionsWanted` and, for the 2 cases, `resolved exception: …GithubUnavailableException: <witness> https://<witness>/v1 token=<witness> ==> expected: <204> but was: <503>` (`<502>` for the second); search 0 file for each of the 4 values | Proven, with the note MD1b |
+| R40 | `abc`, `0`, `-1`, `9223372036854775808`, `+5`, `007` and `٤٢` get 400 `{"error":"invalid_request"}`, no GitHub call, and the rows 5, 7 and 42 that a lenient parse would target are all kept | `AdminDeselectionEndpointTest#invalidIdIsGenericBadRequestWithoutGithubOrDelete` (7 cases) | MD3 (pattern replaced by `parseLong` and `> 0`): cases [5] to [7], `resolved exception: none ==> expected: <400> but was: <204>` | Proven |
+| R41 | The PUT and the DELETE share the same id check, not a copy | R28 and R40 together | MD3: in the same run, PUT cases [5] to [7] (`RepositoryNotFoundException`, `expected: <400> but was: <404>`) and DELETE cases [5] to [7] red | Proven |
+| R42 | Without a cookie, with an invalid JWT or a JWT expired one second ago (with a valid CSRF token): 401 `{"error":"unauthorized"}` without `WWW-Authenticate` or `Set-Cookie`; with a valid cookie and no CSRF token: 403; with neither: 403, observed then asserted exactly. In every case no GitHub call and the row is kept | `AdminDeselectionSecurityTest` (5 methods) | MD7 (`permitAll` on the DELETE): no cookie, `Status expected:<401> but was:<204>`; MD8 (`timestampValidator(clock)` removed): expired case, `expected:<401> but was:<204>`; MD9 (CSRF ignored on `/api/admin/**`): cookie without token `expected:<403> but was:<204>`, neither `observed status 401, body: {"error":"unauthorized"} ==> expected: <403> but was: <401>` | Proven; invalid JWT with the limit R10; green when written |
+| R43 | The 204 carries a `Cache-Control` containing `no-store` | `AdminDeselectionEndpointTest#deselectionIsNeverStored` | MD10 (`cacheControl` disabled): `Cache-Control … but: was null` | Proven, with the limit R17 |
+| R44 | The 204 carries the CSP, `Referrer-Policy: no-referrer`, `nosniff` and `X-Frame-Options: DENY` | `AdminDeselectionEndpointTest#deselectionCarriesSecurityHeaders` | MD11 (CSP line removed): `Content-Security-Policy expected:<default-src 'none'; …> but was:<null>` | Proven, with the limit R44 |
+| R45 | From a listed origin, the preflight of the DELETE gets 403 without `Access-Control-Allow-Origin`; a same-origin DELETE with the cookie and the token gets 204 | `AdminRepositoriesCorsTest#deselectionPreflightFromListedOriginHasNoAllowOrigin`; witness `#sameOriginDeselectionIsServed`; `#adminCorsRuleCoversTheSelectionPath` | MD12 (admin registration removed **and** `DELETE` added to `/api/**`, one edit): the DELETE preflight, `Response should not contain header 'Access-Control-Allow-Origin'`, the source test `expected: <null> but was: <https://portfolio.example>`, and the 2 R19 tests | Proven, with the note R45; green when written |
+| R46 | A row deleted and committed by another transaction just before the request's own deletion: 204, 0 row | `AdminDeselectionRaceTest#rowDeletedConcurrentlyIsStillNoContent` | MD4 (`remove` back to `findById` then `delete`): `ServletException` <- `ObjectOptimisticLockingFailureException` <- `StaleObjectStateException` <- `StaleStateException: Unexpected row count (expected row count 1 but was 0) [delete from repository_selection where github_id=?]` | Red when written (405); proven, with the limit R46 |
+| R47 | Through a real server, a real login and the CSRF token: `GET /api/projects` gives `[7]`, then `[7, 42]` after the PUT, then `[7]` after the DELETE | `SelectionLifecycleEndToEndTest#selectionChangesReachThePublicListThroughTheCache` | MD2b (MD2 replayed against this test): `public list after the DELETE ==> expected: <[7]> but was: <[7, 42]>`; search 0 file | Proven; green when written |
+| R48 | GitHub is called once for the whole run of R47: the cache holds the GitHub list, never the filtered result, and needs no eviction | same test | MD14 (raw client wired instead of the cached one): `GitHub calls over the whole run … ==> expected: <1> but was: <4>`; search 0 file | Proven; green when written |
+
+Persistence of the removal, below the endpoint:
+
+- `RepositorySelectionRepositoryTest#deleteSelectionCountsDeletedRows`: rows
+  written and counted by JDBC; the query returns 1, then 0, and the other
+  row is kept. Red when written (the method did not exist); no mutation of
+  its own, MD2 removes the call to it rather than the query.
+- `RepositorySelectionServiceTest#removedSelectionIsNotFoundInTheSameTransaction`:
+  MD5 (`clearAutomatically = false`), only red of its class, `a removed
+  selection is still served ==> expected: <false> but was: <true>`.
+- `RepositorySelectionServiceTest#pendingAdditionSurvivesARemovalEvenWithCommitFlushMode`:
+  MD6b (`flushAutomatically = false`), only red of its class, `the pending
+  addition of 7 was lost ==> expected: <1> but was: <0>`.
+- `RepositorySelectionServiceTest#pendingAdditionSurvivesARemovalInTheSameTransaction`
+  (flush mode AUTO): kept as a guard; green under MD6 and MD6b.
+
+### Survivors and counter-proofs
+
+- MD6 (`flushAutomatically = false`, before the COMMIT test existed): the
+  whole class stayed green. The Hibernate SQL log showed the pending insert
+  sent before the delete statement: in flush mode AUTO, Hibernate flushes
+  the tables a DML query touches on its own. The COMMIT test was added, and
+  MD6b killed the same mutation.
+- MD1b (MD1 replayed against `SelectionLifecycleEndToEndTest`): survives,
+  wanted. The extra call goes through the cached client, already filled by
+  the first GET, so WireMock sees no extra request. The end-to-end test
+  cannot observe R39; it proves R47 and R48. R39 is proven at the right
+  level by MD1 (`verifyNoInteractions`, 7 red).
+
+### Notes
+
+- R42: under MD9 the case without the cookie and without the token became
+  401: the CSRF filter runs before the authentication, as observed on the
+  PUT (R25).
+- R45, defence in depth: as for the PUT (R35), a cross-origin DELETE is
+  refused by the empty configuration of `/api/admin/**` and by the `GET`-only
+  method list of `/api/**`. MD12 removes both layers in one edit. The CORS
+  source picks its configuration by path only, so
+  `adminCorsRuleCoversTheSelectionPath` covers the DELETE path as it is,
+  without a DELETE case of its own.
+- MD13: the `TransactionRequiredException` is raised by the explicit flush
+  of `deleteSelection` (`flushAutomatically`), before the statement runs.
+  Six cases end in an error rather than a failure: they call MockMvc
+  directly, which rethrows; their whole cause chain is in the report.
+
+### Tests green when written
+
+- R42 (5 cases): `/api/admin/**` already required the cookie and the CSRF
+  token, and the security chain answers before the missing route. Proofs:
+  MD7, MD8, MD9.
+- R45 (2 cases): the admin CORS rule already covered the path. Proof: MD12.
+- R47 and R48: written after the code of the DELETE. Proofs: MD2b, MD14.
+- The 3 service tests of the removal: the read then delete of the former
+  `remove` already met them. Proofs: MD5, MD6b.
+
+### Limits
+
+- `LIMITE` R44: only the CSP line was mutated. `Referrer-Policy`, `nosniff`
+  and `X-Frame-Options` are checked but have no mutation of their own here.
+- `LIMITE` R46: the 500 of a read then delete under a race is not observed:
+  MockMvc rethrows the exception instead of producing a status. In a
+  container, the error dispatch would answer 500; not run. The race was
+  only run on H2.
+- `LIMITE` R42: the case `not-a-jwt` has no mutation of its own, as R10.
+
+### Debts
+
+- For the slice closing: the PUT has no test of the security headers after
+  its 204 (R34 checks `no-store` only), while the DELETE has one (R44).
