@@ -19,6 +19,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.MockMvcPrint;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -28,10 +29,10 @@ import org.springframework.test.web.servlet.MvcResult;
 import java.util.List;
 import java.util.stream.Stream;
 
+import static io.github.corentinferry.controller.GithubFailureAssertions.assertGenericFailure;
+import static io.github.corentinferry.controller.GithubFailureAssertions.performMasked;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -39,12 +40,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+/**
+ * MockMvc does not print: on a failure it would write the whole response,
+ * witness included, to the output that the test reports capture. The GitHub
+ * failure checks live in {@link GithubFailureAssertions}, masked.
+ */
 @ActiveProfiles("test")
 @SpringBootTest
-@AutoConfigureMockMvc
+@AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 class ProjectsEndpointTest {
 
 	private static final String LEAK_MESSAGE = GithubLeakWitness.MESSAGE;
+	private static final String UNAVAILABLE_BODY = "{\"error\":\"github_unavailable\"}";
+	private static final String ERROR_BODY = "{\"error\":\"github_error\"}";
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -169,31 +177,23 @@ class ProjectsEndpointTest {
 	@Test
 	void githubUnavailableReturns503WithoutInternalDetails() throws Exception {
 		select(1L);
-		when(githubApiClient.listPublicRepositories())
-				.thenThrow(new GithubUnavailableException(LEAK_MESSAGE));
+		GithubUnavailableException failure = new GithubUnavailableException(LEAK_MESSAGE);
+		when(githubApiClient.listPublicRepositories()).thenThrow(failure);
 
-		MvcResult result = mockMvc.perform(get("/api/projects"))
-				.andExpect(status().isServiceUnavailable())
-				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-				.andExpect(content().string("{\"error\":\"github_unavailable\"}"))
-				.andReturn();
+		MvcResult result = performMasked(mockMvc, get("/api/projects"));
 
-		assertNoInternalDetails(result, GithubUnavailableException.class.getSimpleName());
+		assertGenericFailure(result, 503, UNAVAILABLE_BODY, failure);
 	}
 
 	@Test
 	void githubRateLimitReturns503WithoutInternalDetails() throws Exception {
 		select(1L);
-		when(githubApiClient.listPublicRepositories())
-				.thenThrow(new GithubRateLimitExceededException(LEAK_MESSAGE, 123L));
+		GithubRateLimitExceededException failure = new GithubRateLimitExceededException(LEAK_MESSAGE, 123L);
+		when(githubApiClient.listPublicRepositories()).thenThrow(failure);
 
-		MvcResult result = mockMvc.perform(get("/api/projects"))
-				.andExpect(status().isServiceUnavailable())
-				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-				.andExpect(content().string("{\"error\":\"github_unavailable\"}"))
-				.andReturn();
+		MvcResult result = performMasked(mockMvc, get("/api/projects"));
 
-		assertNoInternalDetails(result, GithubRateLimitExceededException.class.getSimpleName());
+		assertGenericFailure(result, 503, UNAVAILABLE_BODY, failure);
 	}
 
 	@ParameterizedTest
@@ -202,13 +202,9 @@ class ProjectsEndpointTest {
 		select(1L);
 		when(githubApiClient.listPublicRepositories()).thenThrow(failure);
 
-		MvcResult result = mockMvc.perform(get("/api/projects"))
-				.andExpect(status().isBadGateway())
-				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-				.andExpect(content().string("{\"error\":\"github_error\"}"))
-				.andReturn();
+		MvcResult result = performMasked(mockMvc, get("/api/projects"));
 
-		assertNoInternalDetails(result, failure.getClass().getSimpleName());
+		assertGenericFailure(result, 502, ERROR_BODY, failure);
 	}
 
 	private static Stream<Arguments> otherGithubFailures() {
@@ -224,17 +220,6 @@ class ProjectsEndpointTest {
 		for (long id : ids) {
 			selectionRepository.save(new RepositorySelection(id));
 		}
-	}
-
-	private static void assertNoInternalDetails(MvcResult result, String... extraForbidden) throws Exception {
-		String body = result.getResponse().getContentAsString();
-		for (String value : GithubLeakWitness.FORBIDDEN_FRAGMENTS) {
-			assertFalse(body.contains(value), "response body leaked " + value + ": " + body);
-		}
-		for (String value : extraForbidden) {
-			assertFalse(body.contains(value), "response body leaked " + value + ": " + body);
-		}
-		assertNull(result.getResponse().getHeader("Retry-After"));
 	}
 
 	private static GithubRepository githubRepo(long id, String name, String pushedAt) {
