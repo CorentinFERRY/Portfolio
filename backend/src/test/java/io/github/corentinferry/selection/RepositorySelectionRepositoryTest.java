@@ -62,6 +62,26 @@ class RepositorySelectionRepositoryTest {
 				"SELECT COUNT(*) FROM repository_selection WHERE github_id = ?", Integer.class, 9L));
 	}
 
+	// One statement that reports the rows it removed: a row deleted meanwhile by
+	// another request gives 0, never an error. Rows written by JDBC and counted
+	// by JDBC, so that neither side relies on this persistence context.
+	@Test
+	void deleteSelectionCountsDeletedRows() {
+		jdbcTemplate.update("INSERT INTO repository_selection (github_id) VALUES (?)", 9L);
+		jdbcTemplate.update("INSERT INTO repository_selection (github_id) VALUES (?)", 8L);
+		entityManager.clear();
+
+		assertEquals(1, repository.deleteSelection(9L), "first deletion of the id");
+		assertEquals(0, repository.deleteSelection(9L), "second deletion of the same id");
+
+		assertEquals(0, jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM repository_selection WHERE github_id = ?", Integer.class, 9L),
+				"the deleted row is gone");
+		assertEquals(1, jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM repository_selection WHERE github_id = ?", Integer.class, 8L),
+				"the other row is kept");
+	}
+
 	@Test
 	void duplicateGithubIdViolatesPrimaryKey() {
 		jdbcTemplate.update("INSERT INTO repository_selection (github_id) VALUES (?)", 7L);
