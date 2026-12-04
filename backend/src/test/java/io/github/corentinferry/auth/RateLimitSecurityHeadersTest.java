@@ -14,6 +14,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static testsupport.ExpectedSecurityHeaders.API_CSP;
 
 /**
  * R5 of slice 9b: the 429 carries the API security headers of slice 8, like
@@ -27,8 +28,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class RateLimitSecurityHeadersTest {
 
 	private static final int N = 3;
-	private static final String API_CSP =
-			"default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
 	@LocalServerPort
 	private int port;

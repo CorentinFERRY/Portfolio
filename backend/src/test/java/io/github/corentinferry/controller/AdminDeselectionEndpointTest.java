@@ -43,6 +43,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static testsupport.ExpectedSecurityHeaders.API_CSP;
 
 /**
  * R36 to R40, R43 and R44: what an authenticated admin gets from
@@ -66,8 +67,6 @@ class AdminDeselectionEndpointTest {
 	private static final long ID = 42L;
 	private static final long OTHER_ID = 7L;
 	private static final String INVALID_REQUEST_BODY = "{\"error\":\"invalid_request\"}";
-	private static final String API_CSP =
-			"default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
 	@Autowired
 	private MockMvc mockMvc;

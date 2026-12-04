@@ -51,6 +51,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static testsupport.ExpectedSecurityHeaders.API_CSP;
 
 /**
  * R11 to R18 and R20 to R22: what an authenticated admin reads at
@@ -73,8 +74,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AdminRepositoriesEndpointTest {
 
 	private static final String PATH = "/api/admin/repositories";
-	private static final String API_CSP =
-			"default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 	private static final String UNAVAILABLE_BODY = "{\"error\":\"github_unavailable\"}";
 	private static final String ERROR_BODY = "{\"error\":\"github_error\"}";
 
