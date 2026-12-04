@@ -12,14 +12,26 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.web.FilterChainProxy;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.filter.CorsFilter;
+import org.springframework.web.util.ServletRequestPathUtils;
 
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -57,6 +69,9 @@ class AdminRepositoriesCorsTest {
 
 	@Autowired
 	private RepositorySelectionRepository selectionRepository;
+
+	@Autowired
+	private FilterChainProxy filterChainProxy;
 
 	@MockitoBean
 	private GithubApiClient githubApiClient;
@@ -137,6 +152,55 @@ class AdminRepositoriesCorsTest {
 						.cookie(adminCookie())
 						.with(csrf()))
 				.andExpect(status().isNoContent());
+	}
+
+	// R35, the admin layer on its own. The preflight test above cannot tell it
+	// apart: /api/** allows GET only, so a PUT preflight is refused there too.
+	// This asks the CORS source of the security chain itself which
+	// configuration covers the PUT. There is no CorsConfigurationSource bean:
+	// the source lives in the chain's CorsFilter only.
+	@Test
+	void adminCorsRuleCoversTheSelectionPath() {
+		CorsConfigurationSource source = corsSourceOfTheSecurityChain();
+
+		CorsConfiguration projects = source.getCorsConfiguration(parsedRequest("GET", "/api/projects"));
+		assertNotNull(projects, "witness: /api/projects must have a CORS configuration");
+		assertEquals(LISTED_ORIGIN, projects.checkOrigin(LISTED_ORIGIN),
+				"witness: the listed origin must be allowed on /api/projects");
+
+		CorsConfiguration selection = source.getCorsConfiguration(
+				parsedRequest("PUT", "/api/admin/repositories/" + SELECTED_ID + "/selection"));
+		assertNotNull(selection, "the selection path must have its own CORS configuration");
+		assertNull(selection.checkOrigin(LISTED_ORIGIN), "no origin may be allowed on the selection path");
+		assertTrue(selection.getAllowedOrigins() == null || selection.getAllowedOrigins().isEmpty(),
+				() -> "allowed origins on the selection path: " + selection.getAllowedOrigins());
+		assertTrue(selection.getAllowedOriginPatterns() == null || selection.getAllowedOriginPatterns().isEmpty(),
+				() -> "allowed origin patterns on the selection path: " + selection.getAllowedOriginPatterns());
+	}
+
+	/**
+	 * Reads the private field configSource of Spring's CorsFilter, an internal
+	 * detail. If Spring renames it, getField throws and the test ends in an
+	 * error, never in a false green. Rejected alternative: exposing the source
+	 * as a @Bean in SecurityConfig, a change to the security configuration for
+	 * little gain.
+	 */
+	private CorsConfigurationSource corsSourceOfTheSecurityChain() {
+		List<CorsFilter> corsFilters = filterChainProxy.getFilterChains().stream()
+				.flatMap(chain -> chain.getFilters().stream())
+				.filter(CorsFilter.class::isInstance)
+				.map(CorsFilter.class::cast)
+				.toList();
+		assertEquals(1, corsFilters.size(), () -> "CORS filters in the security chain: " + corsFilters.size());
+		Object source = ReflectionTestUtils.getField(corsFilters.get(0), "configSource");
+		assertInstanceOf(CorsConfigurationSource.class, source, "the CorsFilter holds no CORS source");
+		return (CorsConfigurationSource) source;
+	}
+
+	private static MockHttpServletRequest parsedRequest(String method, String path) {
+		MockHttpServletRequest request = new MockHttpServletRequest(method, path);
+		ServletRequestPathUtils.parseAndCache(request);
+		return request;
 	}
 
 	private static Cookie adminCookie() {
