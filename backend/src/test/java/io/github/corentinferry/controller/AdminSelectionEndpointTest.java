@@ -56,9 +56,10 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static testsupport.ExpectedSecurityHeaders.API_CSP;
 
 /**
- * R26 to R31 and R34: what an authenticated admin gets from
+ * R26 to R31, R34 and R49: what an authenticated admin gets from
  * PUT /api/admin/repositories/{id}/selection. The id is checked first, then
  * GitHub, and only then is a row written; nothing is written when any step
  * refuses.
@@ -189,6 +190,19 @@ class AdminSelectionEndpointTest {
 		mockMvc.perform(putAsAdmin(String.valueOf(ID)))
 				.andExpect(statusIs(204))
 				.andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")));
+	}
+
+	// R49: the 204 is checked first, since an error answer carries the headers too.
+	@Test
+	void selectionCarriesSecurityHeaders() throws Exception {
+		when(githubApiClient.listPublicRepositories()).thenReturn(List.of(githubRepo(ID, "chosen")));
+
+		mockMvc.perform(putAsAdmin(String.valueOf(ID)))
+				.andExpect(statusIs(204))
+				.andExpect(header().string("Content-Security-Policy", API_CSP))
+				.andExpect(header().string("Referrer-Policy", "no-referrer"))
+				.andExpect(header().string("X-Content-Type-Options", "nosniff"))
+				.andExpect(header().string("X-Frame-Options", "DENY"));
 	}
 
 	private static Stream<Arguments> unavailableFailures() {
