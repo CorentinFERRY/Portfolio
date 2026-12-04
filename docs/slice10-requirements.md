@@ -1,8 +1,9 @@
 # Slice 10 requirements traceability
 
 Date: 2026-12-02
-Slice: 10 (admin selection endpoints), group 1 (global protection of R19)
-and group 2 (`GET /api/admin/repositories`, R9 to R22 below)
+Slice: 10 (admin selection endpoints), group 1 (global protection of R19),
+group 2 (`GET /api/admin/repositories`, R9 to R22 below) and group 3
+(`PUT /api/admin/repositories/{id}/selection`, R23 to R35 below)
 
 ## Rule
 
@@ -181,3 +182,138 @@ chance. MR15 (duplicates kept): 2 elements instead of 1.
   scheme and host (`server.forward-headers-strategy`). Otherwise the admin PUT
   and DELETE requests, for which the browser always sends `Origin`, would look
   cross-origin and be rejected by the CORS configuration without any origin.
+
+## Group 3: `PUT /api/admin/repositories/{id}/selection`
+
+An authenticated admin adds one of my repositories to the selection: no
+body, the session cookie and the CSRF token required, 204 without a body.
+The checks run in this order: 401 (session), 403 (CSRF), 400 (id), GitHub
+(404, 503, 502), then the write; nothing is written when any of them
+refuses. The id is received as a `String` and accepted only as
+`[1-9][0-9]{0,18}` in ASCII digits within the `long` range. The GitHub check
+goes through the same cached `GithubApiClient` as the admin list. Mutations
+of group 3 are numbered MP1 to MP14, plus MP11b, MP11c, MP12a and MP12b, and
+a counter-proof C1, under the same protocol as group 1, each run after the
+commit it targets. Decisions are in
+`docs/decisions/0006-selection-persistence.md` (amendment of slice 10).
+
+The leak witness and its 4 searched values are those of group 2. The search
+is replayable from `backend/` after a run:
+
+```bash
+for v in sentinel-upstream-detail internal.invalid test-token; do printf '%s: ' "$v"; grep -rilF -- "$v" target/surefire-reports | wc -l; done
+grep -rioE 'authorization[a-z]*' target/surefire-reports | grep -viE ':authorizationfilter$' | wc -l
+```
+
+The second command counts the occurrences of `Authorization` other than the
+class name `AuthorizationFilter`, which Spring Security writes in the startup
+logs and stack traces of existing classes (5 files on the whole suite). On
+the whole suite after group 3, every count is 0.
+
+### Counts
+
+Backend, the 3 test classes added by group 3 and the 3 classes it extends:
+
+| Class | `@Test` methods (grep) | `@ParameterizedTest` methods (grep) | `@RepeatedTest` methods (grep) | Executed cases (Maven) |
+| --- | --- | --- | --- | --- |
+| `AdminSelectionSecurityTest` (new) | 5 | 0 | 0 | 5 |
+| `AdminSelectionEndpointTest` (new) | 4 | 3 | 0 | 18 |
+| `AdminSelectionRaceTest` (new) | 1 | 0 | 0 | 1 |
+| `AdminRepositoryServiceTest` (2 added) | 5 | 0 | 0 | 5 |
+| `AdminRepositoriesCorsTest` (3 added) | 7 | 0 | 0 | 7 |
+| `RepositorySelectionRepositoryTest` (1 added) | 4 | 0 | 0 | 4 |
+| Group 3 delta | 15 | 3 | 0 | 30 |
+
+Whole backend suite (`./mvnw test`): `Tests run: 624, Failures: 0, Errors: 0,
+Skipped: 0` followed by `BUILD SUCCESS`; 86 surefire reports holding 624
+`<testcase>` elements. The group 3 delta is 30 cases over the group 2 total
+of 594. The masked checks of `AdminRepositoriesEndpointTest` moved to
+`GithubFailureAssertions` without any change of behaviour, so that
+`AdminSelectionEndpointTest` shares them; no assertion of an existing test
+was changed.
+
+### Requirements and observed mutations
+
+| # | Requirement | Test | Mutation observed red | State |
+| --- | --- | --- | --- | --- |
+| R23 | Without a cookie, with a valid CSRF token: 401 `{"error":"unauthorized"}`, without `WWW-Authenticate` or `Set-Cookie`; GitHub is never called and no row is written | `AdminSelectionSecurityTest#withoutCookieIsGenericUnauthorizedWithoutGithubOrWrite` | MP8 (`permitAll` on the PUT before the protected paths): only red of its class, `Status expected:<401> but was:<404>` | Proven, green when written |
+| R24 | With an invalid JWT or a JWT expired one second ago, with a valid CSRF token: the same 401, no GitHub call, no row | `AdminSelectionSecurityTest#invalidJwtIsGenericUnauthorizedWithoutGithubOrWrite`, `#jwtExpiredOneSecondAgoIsGenericUnauthorizedWithoutGithubOrWrite` | MP9 (`timestampValidator(clock)` removed): only the expired case red, `Status expected:<401> but was:<404>` | Expired case proven; invalid case with the limit R10; both green when written |
+| R25 | With a valid cookie and no CSRF token: 403, no GitHub call, no row. With neither the cookie nor the token: 403 too, observed, not assumed | `AdminSelectionSecurityTest#validCookieWithoutCsrfTokenIsForbiddenWithoutGithubOrWrite`, `#withoutCookieAndWithoutCsrfTokenIsRejectedWithoutGithubOrWrite` | MP10 (CSRF ignored on `/api/admin/**`): both red; with the cookie `Status expected:<403> but was:<404>`; without either, `observed status 401, body: {"error":"unauthorized"}`, the 401 predicted before the run | Proven, with the note R25; green when written |
+| R26 | An id among my GitHub repositories: 204 without a body, exactly one row holding that id | `AdminSelectionEndpointTest#selectsAnExistingRepository` | MP12a (`@PostLoad` removed): red through the selection left by `deleteAll()`, `exactly one row ==> expected: <1> but was: <5>` | Red when written; behaviour of the endpoint itself |
+| R27 | An id already selected: 204, still one row, and no write is even attempted | `AdminSelectionEndpointTest#selectingAnAlreadySelectedRepositoryKeepsOneRowWithoutWriting` | MP14 (`existsById` removed from `add`): `NeverWantedButInvoked: repositorySelectionRepository.save(...)`; `RepositorySelectionServiceTest#addingSameGithubIdTwiceKeepsOneRow` red as well, `DuplicateKeyException` | Proven |
+| R28 | `abc`, `0`, `-1`, `9223372036854775808`, `+5`, `007` and `٤٢` get 400 `{"error":"invalid_request"}`, without a GitHub call or a row | `AdminSelectionEndpointTest#invalidIdIsGenericBadRequestWithoutGithubOrWrite` (7 cases) | MP3 (GitHub called before the id is parsed): the 7 cases, `NoInteractionsWanted`, statuses still 400; MP13 (pattern replaced by `parseLong` and `> 0`): cases [5] to [7] only, `expected: <400> but was: <404>` | Proven |
+| R29 | An id absent from my GitHub repositories: 404 `{"error":"repository_not_found"}` as JSON, no row. The JSON body tells it apart from the 404 of a missing route | `AdminSelectionEndpointTest#idAbsentFromGithubIsNotFoundWithoutWrite` | MP1 (GitHub check removed): `expected: <404> but was: <204>`; MP4 (write before the check): `no row may be written ==> expected: <0> but was: <1>`, status unchanged | Proven |
+| R30 | `GithubUnavailableException` and `GithubRateLimitExceededException` give 503 `{"error":"github_unavailable"}`, without any fragment of the witness, and no row | `AdminSelectionEndpointTest#githubUnavailableIs503WithoutWrite` (2 cases) | MP1: `expected: <503> but was: <204>`; MP4: `no row may be written ==> expected: <0> but was: <1>` | Proven |
+| R31 | Every other `GithubApiException` gives 502 `{"error":"github_error"}`, without any fragment of the witness, and no row | `AdminSelectionEndpointTest#otherGithubFailuresAre502WithoutWrite` (5 cases) | MP1: `expected: <502> but was: <204>`; MP4: `no row may be written ==> expected: <0> but was: <1>` | Proven |
+| R32 | A row inserted and committed by another transaction between the check and the write: 204, one row. The violation is real: under MP2 it is the H2 23505 on `PK_REPOSITORY_SELECTION`, raised at the commit of `add()` | `AdminSelectionRaceTest#rowInsertedBetweenCheckAndWriteIsAbsorbed` | MP2 (absorption removed): cause chain `DataIntegrityViolationException` <- `ConstraintViolationException` <- `JdbcSQLIntegrityConstraintViolationException … PK_REPOSITORY_SELECTION … [23505-240]`, and the `JpaTransactionManager` DEBUG log shows `rollback after commit exception` on the transaction of `add()`; MP7 (`@Transactional` on `select`): the same 23505, raised at the commit of the outer transaction `AdminRepositoryService.select`, after the catch | Proven, with the counter-proof C1 |
+| R33 | Only the unique violation (SQLState 23505) is absorbed; any other `DataIntegrityViolationException` propagates unchanged | `AdminRepositoryServiceTest#primaryKeyViolationIsAbsorbed`, `#otherIntegrityViolationPropagates` | MP2: `primaryKeyViolationIsAbsorbed` red, `Unexpected exception thrown`; MP6 (every violation absorbed): `otherIntegrityViolationPropagates` red, `nothing was thrown` | Proven |
+| R34 | The 204 carries a `Cache-Control` containing `no-store` | `AdminSelectionEndpointTest#selectionIsNeverStored` | MP5 (`cacheControl` disabled): `Cache-Control … but: was null` | Proven, with the limit R17 |
+| R35 | From a listed origin, the preflight of the PUT gets 403 without `Access-Control-Allow-Origin`; the CORS source of the security chain answers the PUT path with the admin configuration, which allows no origin; a same-origin PUT with the cookie and the token gets 204 | `AdminRepositoriesCorsTest#selectionPreflightFromListedOriginHasNoAllowOrigin`, `#adminCorsRuleCoversTheSelectionPath`; witness `#sameOriginSelectionIsServed` | MP11 (admin registration removed): `adminCorsRuleCoversTheSelectionPath` red, `no origin may be allowed on the selection path ==> expected: <null> but was: <https://portfolio.example>`, the 2 R19 tests red; MP11b (admin registration removed and `PUT` added to `/api/**`): `selectionPreflightFromListedOriginHasNoAllowOrigin` red, `Response should not contain header 'Access-Control-Allow-Origin'` | Proven, with the note R35; preflight and source test green when written |
+
+Persistence of new selections, needed by R32, and deletion of a loaded
+selection, needed by group 4: `RepositorySelectionRepositoryTest#loadedSelectionIsDeleted`
+(MP12a, `@PostLoad` removed: `expected: <0> but was: <1>`) and
+`RepositorySelectionServiceTest#removeDeletesSelection` (MP12b, `@PrePersist`
+removed: `expected: <[]> but was: <[42]>`, only red of the 5 classes run).
+Under MP12a, the `deleteAll()` of the `@BeforeEach` methods deleted nothing
+as well: 32 more cases of `AdminSelectionEndpointTest`,
+`AdminRepositoriesEndpointTest` and `ProjectsEndpointTest` were red, on
+leftover rows or on a 23505 when a test inserted its selection again.
+
+### Counter-proof
+
+C1 (absorption removed and `isNew()` always `false`, so `save` merges again):
+`AdminSelectionRaceTest` stays green. The merge reads the row the competing
+transaction committed, sends no insert, and no violation occurs. Without
+`Persistable`, R32 would pass without the absorption it is meant to prove.
+
+### Notes
+
+- R25: without the cookie and without the CSRF token, the observed status is
+  403. The order 401 then 403 holds only when the CSRF token is present: the
+  CSRF filter runs before the authentication. Under MP10, this case became
+  401, as predicted before the run.
+- R35, defence in depth: a cross-origin PUT is refused by two layers, the
+  empty configuration registered on `/api/admin/**` and the `GET`-only method
+  list of `/api/**`. Each layer alone is enough: MP11 alone leaves the
+  preflight test green, and MP11c (`PUT` added to `/api/**` alone) leaves the
+  whole class green, 7 out of 7. MP11b removes both layers and kills the end
+  to end test; `adminCorsRuleCoversTheSelectionPath` proves the admin layer
+  on its own.
+- MP8 and MP9 fail on 404, not on a 200: the request passes the security
+  chain and reaches the controller, whose GitHub client is a mock returning
+  an empty list by default, so the id is not found.
+
+### Tests green when written
+
+- R23, R24 (2 cases) and R25 (2 cases): `/api/admin/**` already required the
+  cookie and the CSRF token. Proofs: MP8, MP9 (expired case), MP10.
+- The preflight of R35 and `adminCorsRuleCoversTheSelectionPath`: the admin
+  CORS rule already covered `/api/admin/**`. Proofs: MP11b and MP11.
+- `RepositorySelectionRepositoryTest#loadedSelectionIsDeleted`: deletion of a
+  loaded entity already worked under `merge`. Proof: MP12a.
+
+### Limits
+
+- `LIMITE` R24: the case `not-a-jwt` has no mutation of its own, as R10.
+- `LIMITE` R29: the GitHub check goes through the cached client. A repository
+  created on GitHub a moment ago can get 404 until the cache entry expires.
+- `LIMITE` R35: `adminCorsRuleCoversTheSelectionPath` reads the private field
+  `configSource` of Spring's `CorsFilter`, an internal detail. If Spring
+  renames it, the test ends in an error, never in a false green. Exposing the
+  source as a bean in `SecurityConfig` was rejected: a change to the security
+  configuration for little gain.
+- `LIMITE` R32: the race is made deterministic by a Mockito answer on the
+  repository. For a Spring Data repository, a JDK proxy, `@MockitoSpyBean`
+  builds a mock that delegates to the real bean, not a Mockito spy; the test
+  first proves the delegation with a row written by JDBC and read through
+  the mock. Under PostgreSQL, a concurrent insert not yet committed would
+  make the second insert wait, then fail with the same 23505; this was not
+  run.
+- MP6 deviates in form: the call `isUniqueViolation(exception);` is kept with
+  its result ignored, so that the method stays used.
+- MP2 and MP7: the location of the exception was read in the
+  `JpaTransactionManager` DEBUG log, enabled for that run only with
+  `LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_ORM_JPA=DEBUG`. A class-level variable
+  does not work, since Spring Boot lowercases the names of environment
+  variables and logger names are case-sensitive.

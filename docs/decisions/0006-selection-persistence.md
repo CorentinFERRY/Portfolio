@@ -29,7 +29,8 @@ tool or a general-purpose ordering model.
 - `add` uses `existsById` followed by `save`. Two concurrent additions of the
   same id can both pass the check and raise a primary-key violation. This is
   accepted for single-admin use; the error should be translated to HTTP 409 if
-  concurrent administration becomes a requirement.
+  concurrent administration becomes a requirement. Superseded by the slice 10
+  amendment below: the violation is absorbed and both requests get 204.
 - `list` sorts in memory and has no pagination. This is accepted for a small
   administered selection; a repository-derived ordered query can replace it if
   the list grows.
@@ -64,7 +65,9 @@ tool or a general-purpose ordering model.
   `RepositorySelectionServiceOrderingTest#listSortsByGithubIdAscending`.
 - M4 removed `existsById` and `RepositorySelectionServiceTest#addingSameGithubIdTwiceKeepsOneRow`
   stayed green. Sequential idempotence comes from `save` merging by id and from
-  the primary key, not from `existsById`.
+  the primary key, not from `existsById`. Superseded by the slice 10
+  amendment below: `save` now persists a new selection, and removing
+  `existsById` makes that test fail (MP14).
 - When validation is removed, `RepositorySelectionServiceTest#addRejectsNonPositiveGithubId`
   fails on the expected exception, but its `assertEquals(0, repository.count())`
   is not reached: `save` writes the row, `schema.sql` has no `CHECK > 0`, and
@@ -94,3 +97,46 @@ No selection was written through the jar because no endpoint exposes that
 operation. Survival of a selection across a restart is therefore NOT proven:
 only startup on a file-backed URL and the non-failing second startup were
 observed.
+
+## Amendment: slice 10, group 3 (2026-12-04)
+
+`PUT /api/admin/repositories/{id}/selection` adds a repository to the
+selection. Two concurrent requests for the same id must both get 204, which
+replaces the 409 considered above. Requirements R23 to R35 and their
+mutations are in `docs/slice10-requirements.md`.
+
+### Decisions
+
+- **Persist rather than merge.** The id is assigned, never generated, so
+  Spring Data took every `RepositorySelection` for an existing row and saved
+  it with a merge: a read, then an insert only if nothing was read. The
+  entity now implements `Persistable<Long>` with a `@Transient` flag, so that
+  a new selection is persisted. A concurrent insert of the same id then always
+  ends in a primary key violation, never in a silent read. With a merge, the
+  deterministic race test passed without the absorption (counter-proof C1).
+- **`@PrePersist`, not `@PostPersist`.** The flag turns false in
+  `@PostLoad`, otherwise `SimpleJpaRepository.delete()` and `deleteAll()`
+  skip a loaded entity (MP12a), and in `@PrePersist`. For an assigned id,
+  Hibernate runs `@PostPersist` only after the insert, at flush, so an entity
+  added then removed in the same transaction still looked new and was not
+  deleted (`RepositorySelectionServiceTest#removeDeletesSelection`, MP12b).
+- **Absorption limited to SQLState 23505.** `AdminRepositoryService.select`
+  catches `DataIntegrityViolationException` around `add()` and absorbs it only
+  when its cause chain holds an `SQLException` with SQLState 23505, the unique
+  violation of the SQL standard on H2 as on PostgreSQL. The primary key is the
+  only unique constraint of the table. Any other violation propagates (MP6).
+- **`select` is not transactional.** The insert runs at the commit of the
+  transaction of `add()`, so the violation surfaces from that call, where the
+  catch sees it (MP2). Inside a wider transaction, it would surface at the
+  outer commit, after the catch, and the request would fail (MP7).
+- `existsById` stays in `add`: an id already selected gets 204 without any
+  write attempt, so the common repeat goes through no primary key violation
+  (MP14).
+
+### Limits
+
+- The GitHub check uses the cached client: a repository created a moment ago
+  can get 404 until the cache entry expires.
+- The race was only run on H2. Under PostgreSQL, a concurrent insert not yet
+  committed makes the second insert wait, then fail with the same 23505; not
+  run.
