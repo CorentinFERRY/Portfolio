@@ -34,6 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -41,11 +42,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * R19 and R35: the admin routes are out of CORS. Even a listed origin, holding
- * a valid cookie, gets no Access-Control-Allow-Origin on
+ * R19, R35 and R45: the admin routes are out of CORS. Even a listed origin,
+ * holding a valid cookie, gets no Access-Control-Allow-Origin on
  * GET /api/admin/repositories, nor on its preflight, nor on the preflight of
- * PUT /api/admin/repositories/{id}/selection: the admin dashboard is served
- * from the same origin and no other site may read or call it.
+ * PUT or DELETE /api/admin/repositories/{id}/selection: the admin dashboard
+ * is served from the same origin and no other site may read or call it.
  *
  * <p>MockMvc serves {@code http://localhost:80}: the listed origin is a real
  * cross-origin request, and {@code http://localhost} is the same origin.
@@ -148,6 +149,27 @@ class AdminRepositoriesCorsTest {
 				"2026-01-01T00:00:00Z")));
 
 		mockMvc.perform(put(SELECTION_PATH, SELECTED_ID)
+						.header("Origin", SAME_ORIGIN)
+						.cookie(adminCookie())
+						.with(csrf()))
+				.andExpect(status().isNoContent());
+	}
+
+	// R45
+	@Test
+	void deselectionPreflightFromListedOriginHasNoAllowOrigin() throws Exception {
+		mockMvc.perform(options(SELECTION_PATH, SELECTED_ID)
+						.header("Origin", LISTED_ORIGIN)
+						.header("Access-Control-Request-Method", "DELETE"))
+				.andExpect(header().doesNotExist("Access-Control-Allow-Origin"))
+				.andExpect(status().isForbidden());
+	}
+
+	// R45, positive witness: a browser always sends Origin with a DELETE, even
+	// to its own origin, and the admin dashboard must still deselect.
+	@Test
+	void sameOriginDeselectionIsServed() throws Exception {
+		mockMvc.perform(delete(SELECTION_PATH, SELECTED_ID)
 						.header("Origin", SAME_ORIGIN)
 						.cookie(adminCookie())
 						.with(csrf()))
