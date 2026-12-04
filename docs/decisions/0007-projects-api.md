@@ -29,6 +29,9 @@ stay simple while the backend remains synchronous.
   `Comparator.reverseOrder()`. The comparison is lexicographic on the string
   returned by GitHub. The sort is stable because no tie-breaker is added, so
   repositories with equal `pushedAt` keep their GitHub order.
+  Slice 10: this order is the comparator `PushedAtOrder.NEWEST_FIRST`, shared
+  with the admin list of `GET /api/admin/repositories`, so both lists cannot
+  drift apart.
 - URL filtering is done in the backend with `java.net.URI`. A value is accepted
   only when its scheme is `https` by case-insensitive comparison and it has a
   host. An invalid `homepage` becomes `null`. An invalid or missing `htmlUrl`
