@@ -3,8 +3,9 @@
 Date: 2026-12-02
 Slice: 10 (admin selection endpoints), group 1 (global protection of R19),
 group 2 (`GET /api/admin/repositories`, R9 to R22 below), group 3
-(`PUT /api/admin/repositories/{id}/selection`, R23 to R35 below) and group 4
-(`DELETE /api/admin/repositories/{id}/selection`, R36 to R48 below)
+(`PUT /api/admin/repositories/{id}/selection`, R23 to R35 below), group 4
+(`DELETE /api/admin/repositories/{id}/selection`, R36 to R48 below) and
+group 5 (closing, R49 and R50 below)
 
 ## Rule
 
@@ -174,7 +175,7 @@ chance. MR15 (duplicates kept): 2 elements instead of 1.
 - For the slice closing: `ProjectsEndpointTest` still has a helper that shows
   the response body unmasked in its failure messages, and it keeps the
   MockMvc print on failure, which writes the whole response to the captured
-  output.
+  output. Closed in group 5 (R50).
 - Slice 10b: `GET /api/auth/me` still gets `Access-Control-Allow-Origin` from
   a listed origin. The risk is low, since no response allows credentials, so
   a browser cannot read a credentialed cross-origin answer. To handle with its
@@ -442,6 +443,7 @@ Persistence of the removal, below the endpoint:
 
 - `LIMITE` R44: only the CSP line was mutated. `Referrer-Policy`, `nosniff`
   and `X-Frame-Options` are checked but have no mutation of their own here.
+  Lifted in group 5: MC2 to MC4 mutate each of them.
 - `LIMITE` R46: the 500 of a read then delete under a race is not observed:
   MockMvc rethrows the exception instead of producing a status. In a
   container, the error dispatch would answer 500; not run. The race was
@@ -452,3 +454,101 @@ Persistence of the removal, below the endpoint:
 
 - For the slice closing: the PUT has no test of the security headers after
   its 204 (R34 checks `no-store` only), while the DELETE has one (R44).
+  Closed in group 5 (R49).
+
+## Group 5: closing
+
+Group 5 adds no production code. It closes the debts and the limit left by
+the previous groups: the security headers of the PUT (R49), the leak witness
+in the failure reports of `ProjectsEndpointTest` (R50), and a mutation for
+each security header (limit R44). The expected CSP of the 8 test classes that
+checked it is now one constant, `testsupport.ExpectedSecurityHeaders.API_CSP`,
+written in the test sources rather than read from `SecurityConfig`: a test
+that reused the production value would follow any change to it. Mutations of
+group 5 are numbered MC1 to MC7, under the same protocol as group 1, each run
+after the commit it targets, except MC5, run before the fix it proves
+necessary.
+
+### Counts
+
+Backend, the classes changed by group 5:
+
+| Class | `@Test` methods (grep) | `@ParameterizedTest` methods (grep) | `@RepeatedTest` methods (grep) | Executed cases (Maven) |
+| --- | --- | --- | --- | --- |
+| `AdminSelectionEndpointTest` (1 added) | 5 | 3 | 0 | 19 |
+| `ProjectsEndpointTest` (3 methods rewritten, none added) | 9 | 1 | 0 | 14 |
+| Group 5 delta | 1 | 0 | 0 | 1 |
+
+The 8 classes that held a copy of the CSP now import the shared constant,
+with no other change. Whole backend suite (`./mvnw test`): `Tests run: 654,
+Failures: 0, Errors: 0, Skipped: 0` followed by `BUILD SUCCESS`; 90 surefire
+reports holding 654 `<testcase>` elements. The group 5 delta is 1 case over
+the group 4 total of 653.
+
+The 3 GitHub failure methods of `ProjectsEndpointTest` (7 cases) were
+rewritten on purpose, to close the debt of group 2. No check was dropped:
+status, JSON content type, exact body, the 4 forbidden values, the exception
+type and the absence of `Retry-After` are all checked by
+`GithubFailureAssertions#assertGenericFailure`, the values and the type now
+ignoring case.
+
+### Requirements and observed mutations
+
+| # | Requirement | Test | Mutation observed red | State |
+| --- | --- | --- | --- | --- |
+| R49 | The 204 of the PUT carries the CSP, `Referrer-Policy: no-referrer`, `nosniff` and `X-Frame-Options: DENY`; the 204 is checked first | `AdminSelectionEndpointTest#selectionCarriesSecurityHeaders` | MC1 (CSP line removed): `Content-Security-Policy expected:<default-src 'none'; …> but was:<null>`; MC2 (`NO_REFERRER` changed to `SAME_ORIGIN`): `expected:<no-referrer> but was:<same-origin>`; MC3 (`deny()` changed to `sameOrigin()`): `expected:<DENY> but was:<SAMEORIGIN>`; MC4 (`nosniff` disabled): `expected:<nosniff> but was:<null>` | Proven; green when written |
+| R50 | The 7 GitHub failure cases of `GET /api/projects` get the generic 503 or 502 body; neither the failure messages nor the captured output hold the witness unmasked, and a failure before any assertion ends as a masked failure, not an error | `ProjectsEndpointTest#githubUnavailableReturns503WithoutInternalDetails`, `#githubRateLimitReturns503WithoutInternalDetails`, `#otherGithubFailuresReturn502WithoutInternalDetails` (5 cases); `@AutoConfigureMockMvc(print = MockMvcPrint.NONE)` | MC5 (handler bodies return `exception.getMessage()`, run before the fix): the debt observed, 7 red, and the search found the 3 witness values in 2 files, the text and XML reports of the class, inside the 7 `<failure>` messages (`but was` of `content().string`) and the 7 `<system-out>` (MockMvc print); MC6 (MC5 replayed after the fix): 7 red, masked messages `expected response body {"error":"github_…"}, got: {"error":"<witness> …"}`, search 0 file for each of the 4 values; MC7 (advice limited to `AdminRepositoryController`): 7 failures, no error, from `performMasked`, `request failed before any assertion: … GithubUnavailableException: <witness> …`, search 0 file for each of the 4 values | Proven |
+
+MC1 to MC4 were each run against the 9 classes that check the 4 headers:
+`AdminSelectionEndpointTest`, `AdminDeselectionEndpointTest`,
+`AdminRepositoriesEndpointTest`, `AuthSecurityHeadersTest`,
+`RateLimitSecurityHeadersTest`, `SecurityHeadersTest`,
+`SecurityHeadersContainerTest`, `CorsConfigTest` and `CorsDefaultConfigTest`.
+Each one turned exactly the predicted 28 cases out of 76 red, all failures,
+no error. Besides R49, they include R18
+(`AdminRepositoriesEndpointTest#successCarriesSecurityHeaders`) and R44
+(`AdminDeselectionEndpointTest#deselectionCarriesSecurityHeaders`). The 2
+cases that stayed green, the `requestWithoutOriginIsNotTreatedAsCors` methods
+of the 2 CORS classes, check no security header. MC2 to MC4 change a value
+instead of removing the line: the default headers of Spring Security include
+`nosniff` and `X-Frame-Options: DENY`, so a removed line could leave the
+header in place and prove nothing. That removal was not run.
+
+### Tests green when written
+
+- R49: the security headers are set for every response by `SecurityConfig`,
+  as for the DELETE. Proofs: MC1 to MC4.
+- R50: the rewritten checks pass on the correct code by design. Proofs: MC5
+  for the debt, MC6 and MC7 for the fix.
+
+### Slice summary
+
+Survivors, all wanted and explained in their group:
+
+- MP11c (`PUT` added to the method list of `/api/**` alone): defence in
+  depth, the empty admin CORS configuration refuses on its own (note R35).
+- MD1b (MD1 replayed against `SelectionLifecycleEndToEndTest`): the extra
+  GitHub call goes through the cache and cannot be seen there; R39 is proven
+  by MD1.
+- MD6 (`flushAutomatically = false`): survived in flush mode AUTO, where
+  Hibernate flushes on its own; killed as MD6b by the COMMIT mode test.
+
+Rows without a mutation of their own:
+
+- R5: non-regression, proven by MR15 of slice 9b (limit R5).
+- R6: positive witness of the probe; its role is to stay green under MG1 to
+  MG5, which it did.
+- R14: characterization, green under MR4, where both branches give `[]`.
+- The invalid JWT cases of R10, R24 and R42 (`not-a-jwt`): non-regression of
+  the decoder path, covered by `AuthMeSecurityTest`.
+
+Not applicable: the group 1 rule asks for a log test with a fixed witness for
+every endpoint that reads a body. `GET /api/admin/repositories`, the PUT and
+the DELETE of the selection read no body.
+
+The GitHub leak witness was searched after the mutations listed here, not
+after every mutation of the slice: MR13, MR13b and MR14 (group 2), MD1, MD2b
+and MD14 (group 4), MC5, MC6 and MC7 (group 5); and on the whole suite at
+the end of groups 3, 4 and 5. Every search found 0 file, except MR13 and
+MC5, the two runs that showed a defect before its fix. The markers of group 1
+were searched after MG3b, with 0 occurrence. MC1 to MC4 involve no witness.
