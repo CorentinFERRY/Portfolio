@@ -16,7 +16,8 @@ import java.util.regex.Pattern;
 
 /**
  * Lists every repository GitHub returns, marked with its selection, and adds
- * one of them to the selection, for the admin dashboard.
+ * one of them to the selection or removes one from it, for the admin
+ * dashboard.
  */
 @Service
 public class AdminRepositoryService {
@@ -82,6 +83,16 @@ public class AdminRepositoryService {
 				throw exception;
 			}
 		}
+	}
+
+	/**
+	 * Removes a repository from the selection. Idempotent: an id never
+	 * selected is simply not there. GitHub is never called, so that a
+	 * repository deleted there, or GitHub being down, cannot keep it on the
+	 * public list. The id gets the same check as an addition.
+	 */
+	public void deselect(String rawId) {
+		selectionService.remove(parseId(rawId));
 	}
 
 	/**

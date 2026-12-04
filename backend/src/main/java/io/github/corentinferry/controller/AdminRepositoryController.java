@@ -6,6 +6,7 @@ import io.github.corentinferry.selection.RepositoryNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -15,9 +16,10 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * Admin endpoints listing my repositories with their selection and adding
- * one to it. They sit under /api/admin, so the security chain requires the
- * auth cookie, and the CSRF token for the PUT, before they run.
+ * Admin endpoints listing my repositories with their selection, adding one
+ * to it and removing one from it. They sit under /api/admin, so the security
+ * chain requires the auth cookie, and the CSRF token for the PUT and the
+ * DELETE, before they run.
  */
 @RestController
 public class AdminRepositoryController {
@@ -42,6 +44,18 @@ public class AdminRepositoryController {
 	@PutMapping("/api/admin/repositories/{id}/selection")
 	public ResponseEntity<Void> selectRepository(@PathVariable String id) {
 		repositoryService.select(id);
+		return ResponseEntity.noContent().build();
+	}
+
+	/**
+	 * Idempotent, without a body: 204 whether the id was selected or not,
+	 * since the caller's goal, an id out of the selection, holds either way.
+	 * GitHub is not consulted. The id stays a String for the same 400 as the
+	 * PUT.
+	 */
+	@DeleteMapping("/api/admin/repositories/{id}/selection")
+	public ResponseEntity<Void> deselectRepository(@PathVariable String id) {
+		repositoryService.deselect(id);
 		return ResponseEntity.noContent().build();
 	}
 

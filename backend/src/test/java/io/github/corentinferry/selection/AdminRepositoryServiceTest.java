@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -96,6 +97,16 @@ class AdminRepositoryServiceTest {
 		DataIntegrityViolationException thrown =
 				assertThrowsExactly(DataIntegrityViolationException.class, () -> service().select("42"));
 		assertSame(notNull, thrown);
+	}
+
+	// R39: a removal never needs GitHub, so a GitHub failure or a repository
+	// deleted there cannot block it.
+	@Test
+	void deselectRemovesWithoutCallingGithub() {
+		service().deselect("42");
+
+		verify(selectionService).remove(42L);
+		verifyNoInteractions(githubApiClient);
 	}
 
 	/** Spring's translation, with the driver's SQLState two levels down, as at a JPA commit. */
