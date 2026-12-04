@@ -3,6 +3,7 @@ package io.github.corentinferry.config;
 import io.github.corentinferry.auth.FixedClockConfig;
 import io.github.corentinferry.auth.TestJwts;
 import io.github.corentinferry.github.client.GithubApiClient;
+import io.github.corentinferry.github.model.GithubRepository;
 import io.github.corentinferry.selection.RepositorySelectionRepository;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,16 +21,19 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
 
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * R19: the admin routes are out of CORS. Even a listed origin, holding a
- * valid cookie, gets no Access-Control-Allow-Origin on
- * GET /api/admin/repositories, nor on its preflight: the admin dashboard is
- * served from the same origin and no other site may read it.
+ * R19 and R35: the admin routes are out of CORS. Even a listed origin, holding
+ * a valid cookie, gets no Access-Control-Allow-Origin on
+ * GET /api/admin/repositories, nor on its preflight, nor on the preflight of
+ * PUT /api/admin/repositories/{id}/selection: the admin dashboard is served
+ * from the same origin and no other site may read or call it.
  *
  * <p>MockMvc serves {@code http://localhost:80}: the listed origin is a real
  * cross-origin request, and {@code http://localhost} is the same origin.
@@ -45,6 +49,8 @@ class AdminRepositoriesCorsTest {
 	private static final String PATH = "/api/admin/repositories";
 	private static final String LISTED_ORIGIN = "https://portfolio.example";
 	private static final String SAME_ORIGIN = "http://localhost";
+	private static final String SELECTION_PATH = "/api/admin/repositories/{id}/selection";
+	private static final String SELECTED_ID = "42";
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -106,6 +112,31 @@ class AdminRepositoriesCorsTest {
 						.header("Origin", SAME_ORIGIN)
 						.cookie(adminCookie()))
 				.andExpect(status().isOk());
+	}
+
+	// R35
+	@Test
+	void selectionPreflightFromListedOriginHasNoAllowOrigin() throws Exception {
+		mockMvc.perform(options(SELECTION_PATH, SELECTED_ID)
+						.header("Origin", LISTED_ORIGIN)
+						.header("Access-Control-Request-Method", "PUT"))
+				.andExpect(header().doesNotExist("Access-Control-Allow-Origin"))
+				.andExpect(status().isForbidden());
+	}
+
+	// R35, positive witness: a browser always sends Origin with a PUT, even to
+	// its own origin, and the admin dashboard must still select a repository.
+	@Test
+	void sameOriginSelectionIsServed() throws Exception {
+		when(githubApiClient.listPublicRepositories()).thenReturn(List.of(new GithubRepository(42L, "chosen",
+				"description", "https://example.invalid/chosen", null, "Java", List.of(), 0, false, false,
+				"2026-01-01T00:00:00Z")));
+
+		mockMvc.perform(put(SELECTION_PATH, SELECTED_ID)
+						.header("Origin", SAME_ORIGIN)
+						.cookie(adminCookie())
+						.with(csrf()))
+				.andExpect(status().isNoContent());
 	}
 
 	private static Cookie adminCookie() {

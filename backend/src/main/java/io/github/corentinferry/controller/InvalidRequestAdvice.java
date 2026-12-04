@@ -1,5 +1,6 @@
 package io.github.corentinferry.controller;
 
+import io.github.corentinferry.selection.InvalidRepositoryIdException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +18,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  * handler, DefaultHandlerExceptionResolver would write them at WARN and
  * Boot's /error would answer instead (ADR 0014).
  *
+ * <p>A malformed repository id in the path gets the same answer: it is
+ * client input too, and the client learns nothing more from a finer one.
+ *
  * <p>Nothing is logged on purpose, not even the exception type: the answer is
  * a client error, and the exception holds nothing the server needs.
  */
@@ -26,7 +30,7 @@ public class InvalidRequestAdvice {
 	private static final ErrorBody INVALID_REQUEST = new ErrorBody("invalid_request");
 
 	@ExceptionHandler({HttpMessageNotReadableException.class, HttpMediaTypeNotSupportedException.class,
-			MethodArgumentNotValidException.class})
+			MethodArgumentNotValidException.class, InvalidRepositoryIdException.class})
 	ResponseEntity<ErrorBody> invalidRequest() {
 		return ResponseEntity.status(HttpStatus.BAD_REQUEST).contentType(MediaType.APPLICATION_JSON).body(INVALID_REQUEST);
 	}

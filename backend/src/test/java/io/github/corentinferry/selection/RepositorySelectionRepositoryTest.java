@@ -45,6 +45,23 @@ class RepositorySelectionRepositoryTest {
 		assertEquals(42L, reloaded.githubId());
 	}
 
+	// SimpleJpaRepository.delete() silently skips an entity it believes new. A
+	// row read from the database must therefore be deletable; the row is
+	// written by JDBC and the context cleared, so that the entity is loaded,
+	// never one this context persisted itself.
+	@Test
+	void loadedSelectionIsDeleted() {
+		jdbcTemplate.update("INSERT INTO repository_selection (github_id) VALUES (?)", 9L);
+		entityManager.clear();
+		RepositorySelection loaded = repository.findById(9L).orElseThrow();
+
+		repository.delete(loaded);
+		entityManager.flush();
+
+		assertEquals(0, jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM repository_selection WHERE github_id = ?", Integer.class, 9L));
+	}
+
 	@Test
 	void duplicateGithubIdViolatesPrimaryKey() {
 		jdbcTemplate.update("INSERT INTO repository_selection (github_id) VALUES (?)", 7L);

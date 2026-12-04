@@ -3,16 +3,24 @@ package io.github.corentinferry.selection;
 import io.github.corentinferry.github.client.GithubApiClient;
 import io.github.corentinferry.github.model.GithubRepository;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
 
+import java.sql.SQLException;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * The admin list without the web layer: the selection flag, the shared order
- * and the duplicates are decided here, not in the controller.
+ * The admin list and the admin selection without the web layer: the selection
+ * flag, the shared order, the duplicates and the absorbed race are decided
+ * here, not in the controller.
  */
 class AdminRepositoryServiceTest {
 
@@ -65,6 +73,36 @@ class AdminRepositoryServiceTest {
 				githubRepo(1L, "second", "2026-02-01T00:00:00Z")));
 
 		assertEquals(List.of(response(1L, "first", "2026-01-01T00:00:00Z", true)), service().listRepositories());
+	}
+
+	// R33: a unique violation means the row is already there, written by a
+	// concurrent request; the selection holds, as the caller asked.
+	@Test
+	void primaryKeyViolationIsAbsorbed() {
+		when(githubApiClient.listPublicRepositories()).thenReturn(List.of(githubRepo(42L, "chosen", null)));
+		doThrow(integrityViolation("23505")).when(selectionService).add(42L);
+
+		assertDoesNotThrow(() -> service().select("42"));
+		verify(selectionService).add(42L);
+	}
+
+	// R33: any other integrity violation is a real failure and propagates as is.
+	@Test
+	void otherIntegrityViolationPropagates() {
+		when(githubApiClient.listPublicRepositories()).thenReturn(List.of(githubRepo(42L, "chosen", null)));
+		DataIntegrityViolationException notNull = integrityViolation("23502");
+		doThrow(notNull).when(selectionService).add(42L);
+
+		DataIntegrityViolationException thrown =
+				assertThrowsExactly(DataIntegrityViolationException.class, () -> service().select("42"));
+		assertSame(notNull, thrown);
+	}
+
+	/** Spring's translation, with the driver's SQLState two levels down, as at a JPA commit. */
+	private static DataIntegrityViolationException integrityViolation(String sqlState) {
+		SQLException driver = new SQLException("constraint violated", sqlState);
+		return new DataIntegrityViolationException("could not execute statement",
+				new RuntimeException("statement failed", driver));
 	}
 
 	private static GithubRepository githubRepo(long id, String name, String pushedAt) {
