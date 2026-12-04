@@ -16,7 +16,6 @@ import io.github.corentinferry.selection.RepositorySelectionRepository;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -34,25 +33,17 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
-import java.util.StringJoiner;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import static io.github.corentinferry.controller.GithubFailureAssertions.assertGenericFailure;
+import static io.github.corentinferry.controller.GithubFailureAssertions.performMasked;
+import static io.github.corentinferry.controller.GithubFailureAssertions.statusIs;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
-import static org.junit.jupiter.api.Assertions.assertAll;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -68,8 +59,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * cache, and a GitHub failure gets the same generic answer as /api/projects.
  *
  * <p>Every test sets the selection and the answer of the GitHub client it
- * relies on. The status matcher shows the cause chain of the resolved
- * exception, masked, and only when the status is wrong.
+ * relies on. The masked checks of R22 live in {@link GithubFailureAssertions};
+ * the status matcher shows the cause chain of the resolved exception, masked,
+ * and only when the status is wrong.
  *
  * <p>MockMvc does not print: on a failure it would write the whole response,
  * witness included, to the output that the test reports capture (R22).
@@ -245,7 +237,7 @@ class AdminRepositoriesEndpointTest {
 	void githubUnavailableIs503WithoutInternalDetails(RuntimeException failure) throws Exception {
 		when(githubApiClient.listPublicRepositories()).thenThrow(failure);
 
-		MvcResult result = performMasked(getAsAdmin());
+		MvcResult result = performMasked(mockMvc, getAsAdmin());
 
 		assertGenericFailure(result, 503, UNAVAILABLE_BODY, failure);
 	}
@@ -256,7 +248,7 @@ class AdminRepositoriesEndpointTest {
 	void otherGithubFailuresAre502WithoutInternalDetails(RuntimeException failure) throws Exception {
 		when(githubApiClient.listPublicRepositories()).thenThrow(failure);
 
-		MvcResult result = performMasked(getAsAdmin());
+		MvcResult result = performMasked(mockMvc, getAsAdmin());
 
 		assertGenericFailure(result, 502, ERROR_BODY, failure);
 	}
@@ -274,86 +266,6 @@ class AdminRepositoriesEndpointTest {
 				Arguments.of(new GithubOwnerNotFoundException(GithubLeakWitness.MESSAGE)),
 				Arguments.of(new GithubUnexpectedResponseException(GithubLeakWitness.MESSAGE)),
 				Arguments.of(new GithubPaginationViolationException(GithubLeakWitness.MESSAGE)));
-	}
-
-	/**
-	 * One assertAll, so that every check is evaluated even when another fails.
-	 * No check compares the body with assertEquals: its failure message would
-	 * append the raw body, witness included (R22). Messages are masked and
-	 * built only on failure.
-	 */
-	private static void assertGenericFailure(MvcResult result, int expectedStatus, String expectedBody,
-			RuntimeException failure) throws Exception {
-		String body = result.getResponse().getContentAsString();
-		String contentType = result.getResponse().getContentType();
-		List<String> fragments = GithubLeakWitness.FORBIDDEN_FRAGMENTS;
-		assertFalse(fragments.isEmpty(), "no fragment to search: the absences below would mean nothing");
-
-		List<Executable> checks = new ArrayList<>();
-		checks.add(() -> assertEquals(expectedStatus, result.getResponse().getStatus(),
-				() -> "status, response body: " + mask(body)
-						+ ", resolved exception: " + mask(causeChain(result.getResolvedException()))));
-		checks.add(() -> assertTrue(expectedBody.equals(body),
-				() -> "expected response body " + expectedBody + ", got: " + mask(body)));
-		checks.add(() -> assertTrue(contentType != null
-						&& MediaType.APPLICATION_JSON.isCompatibleWith(MediaType.parseMediaType(contentType)),
-				() -> "content type: " + contentType));
-		for (int index = 0; index < fragments.size(); index++) {
-			String fragment = fragments.get(index);
-			int number = index;
-			checks.add(() -> assertFalse(containsIgnoringCase(body, fragment),
-					() -> "response body quotes forbidden fragment #" + number));
-		}
-		String failureType = failure.getClass().getSimpleName();
-		checks.add(() -> assertFalse(containsIgnoringCase(body, failureType),
-				() -> "response body names the exception type " + failureType));
-		checks.add(() -> assertNull(result.getResponse().getHeader(HttpHeaders.RETRY_AFTER),
-				"Retry-After must not reveal the upstream rate limit"));
-		assertAll(checks.stream());
-	}
-
-	/**
-	 * MockMvc rethrows an exception that no handler resolved, before any
-	 * masked assertion runs, and its message quotes the witness. The failure
-	 * keeps the masked cause chain only, not the exception itself, so that no
-	 * report shows the raw message (R22).
-	 */
-	private MvcResult performMasked(MockHttpServletRequestBuilder request) {
-		try {
-			return mockMvc.perform(request).andReturn();
-		} catch (Exception exception) {
-			return fail(() -> "request failed before any assertion: " + mask(causeChain(exception)));
-		}
-	}
-
-	/** The status, with the cause chain of the resolved exception when it is wrong. */
-	private static ResultMatcher statusIs(int expected) {
-		return result -> assertEquals(expected, result.getResponse().getStatus(),
-				() -> "status, resolved exception: " + mask(causeChain(result.getResolvedException())));
-	}
-
-	private static String causeChain(Throwable throwable) {
-		if (throwable == null) {
-			return "none";
-		}
-		StringJoiner chain = new StringJoiner(" <- caused by ");
-		for (Throwable cause = throwable; cause != null; cause = cause.getCause()) {
-			chain.add(cause.getClass().getName() + ": " + cause.getMessage());
-		}
-		return chain.toString();
-	}
-
-	/** Masks whatever the case, as the search ignores it; the fragments are ASCII. */
-	private static String mask(String text) {
-		String masked = text;
-		for (String fragment : GithubLeakWitness.FORBIDDEN_FRAGMENTS) {
-			masked = masked.replaceAll("(?i)" + Pattern.quote(fragment), "<witness>");
-		}
-		return masked;
-	}
-
-	private static boolean containsIgnoringCase(String text, String searched) {
-		return text.toLowerCase(Locale.ROOT).contains(searched.toLowerCase(Locale.ROOT));
 	}
 
 	private static MockHttpServletRequestBuilder getAsAdmin() {
