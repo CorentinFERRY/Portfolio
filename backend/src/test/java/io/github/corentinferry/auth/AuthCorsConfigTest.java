@@ -18,7 +18,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * R22: the auth cookies did not widen CORS. Even a listed origin cannot send
  * a cross-origin POST to login or logout, and no response ever allows
- * credentials, so a listed site cannot read or send the admin cookies.
+ * credentials, so a listed site cannot read or send the admin cookies. Since
+ * slice 10b (R3), it cannot call the csrf route either.
  *
  * <p>MockMvc serves {@code http://localhost:80}, so the origin used here is a
  * real cross-origin request.
@@ -48,26 +49,43 @@ class AuthCorsConfigTest {
 				.andExpect(header().doesNotExist("Access-Control-Allow-Credentials"));
 	}
 
-	// Positive witness: the origin is really listed and the filter answers,
-	// so the refusal above comes from the method, not from the origin.
+	// Slice 10b, R3: GET is allowed on /api/**, so only the rule of the auth
+	// routes can refuse this preflight.
 	@Test
-	void preflightGetCsrfFromListedOriginIsAllowedWithoutCredentials() throws Exception {
+	void preflightGetCsrfFromListedOriginIsRejected() throws Exception {
 		mockMvc.perform(options(AuthHttp.CSRF)
+						.header("Origin", LISTED_ORIGIN)
+						.header("Access-Control-Request-Method", "GET"))
+				.andExpectAll(
+						header().doesNotExist("Access-Control-Allow-Origin"),
+						header().doesNotExist("Access-Control-Allow-Credentials"),
+						status().isForbidden(),
+						content().string(CORS_REJECTION_BODY));
+	}
+
+	// Slice 10b, R3: the request is refused before the controller, so it gets
+	// no CSRF cookie either.
+	@Test
+	void getCsrfFromListedOriginIsRejectedWithoutCookie() throws Exception {
+		mockMvc.perform(get(AuthHttp.CSRF).header("Origin", LISTED_ORIGIN))
+				.andExpectAll(
+						header().doesNotExist("Access-Control-Allow-Origin"),
+						header().doesNotExist("Access-Control-Allow-Credentials"),
+						header().doesNotExist("Set-Cookie"),
+						status().isForbidden(),
+						content().string(CORS_REJECTION_BODY));
+	}
+
+	// Positive witness: the origin is really listed and the filter answers, so
+	// the refusals above do not come from an empty allow list.
+	@Test
+	void preflightGetProjectsFromListedOriginIsAllowedWithoutCredentials() throws Exception {
+		mockMvc.perform(options("/api/projects")
 						.header("Origin", LISTED_ORIGIN)
 						.header("Access-Control-Request-Method", "GET"))
 				.andExpect(status().isOk())
 				.andExpect(header().string("Access-Control-Allow-Origin", LISTED_ORIGIN))
 				.andExpect(header().string("Access-Control-Allow-Methods", "GET"))
-				.andExpect(header().doesNotExist("Access-Control-Allow-Credentials"));
-	}
-
-	// A listed origin may read the 204, but without Allow-Credentials a browser
-	// neither sends nor stores the cookies of a credentialed cross-origin fetch.
-	@Test
-	void getCsrfFromListedOriginNeverAllowsCredentials() throws Exception {
-		mockMvc.perform(get(AuthHttp.CSRF).header("Origin", LISTED_ORIGIN))
-				.andExpect(status().isNoContent())
-				.andExpect(header().string("Access-Control-Allow-Origin", LISTED_ORIGIN))
 				.andExpect(header().doesNotExist("Access-Control-Allow-Credentials"));
 	}
 }

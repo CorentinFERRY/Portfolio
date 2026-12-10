@@ -163,6 +163,11 @@ public class SecurityConfig {
 		// first registered pattern that matches wins, so it must come before
 		// /api/**. A same-origin request is not CORS and is not affected.
 		source.registerCorsConfiguration("/api/admin/**", new CorsConfiguration());
+		// Same rule, same order constraint: the frontend calls the auth routes
+		// from its own origin, so they have no legitimate cross-origin client.
+		// The whole prefix, not each route, so that an auth route added later is
+		// refused by default too.
+		source.registerCorsConfiguration("/api/auth/**", new CorsConfiguration());
 		// Registered even when the list is empty: an empty configuration rejects
 		// every cross-origin request with an explicit 403, whereas a missing one
 		// would let the request through without CORS headers.
