@@ -8,6 +8,7 @@ import {
   logout,
   me,
 } from '../services/auth'
+import { installFakeXhr, type FakeXhr, type Handler, type RecordedRequest, type Reply } from './fakeXhr'
 
 // The real axios runs against a fake XMLHttpRequest: axios adds the
 // X-XSRF-TOKEN header inside its xhr adapter, so mocking axios itself would
@@ -16,17 +17,9 @@ import {
 const SENTINEL = 'SECRET_SERVER_DETAIL'
 const CSRF_COOKIE = '__Host-XSRF-TOKEN'
 
-type Reply = { status: number; body?: unknown } | 'network-error'
-
-interface RecordedRequest {
-  method: string
-  url: string
-  headers: Record<string, string>
-  body: unknown
-}
-
+let fakeXhr: FakeXhr
 let requests: RecordedRequest[]
-let handler: (request: RecordedRequest) => Reply
+let handler: Handler
 let issuedCsrfTokens: number
 
 function setCsrfCookie(value: string): void {
@@ -63,68 +56,6 @@ function failing(method: string, url: string, reply: Reply): (request: RecordedR
   return (request) => (is(request, method, url) ? reply : realisticBackend(request))
 }
 
-class FakeXMLHttpRequest {
-  onloadend: (() => void) | null = null
-  onerror: ((event: unknown) => void) | null = null
-  onabort: (() => void) | null = null
-  ontimeout: (() => void) | null = null
-  readyState = 0
-  status = 0
-  statusText = ''
-  responseText = ''
-  responseURL = ''
-  timeout = 0
-  private method = ''
-  private url = ''
-  private readonly headers: Record<string, string> = {}
-  private responseHeaders = ''
-
-  open(method: string, url: string): void {
-    this.method = method
-    this.url = url
-  }
-
-  setRequestHeader(name: string, value: string): void {
-    this.headers[name.toLowerCase()] = value
-  }
-
-  getAllResponseHeaders(): string {
-    return this.responseHeaders
-  }
-
-  addEventListener(): void {}
-
-  removeEventListener(): void {}
-
-  abort(): void {}
-
-  send(body: string | null): void {
-    const request: RecordedRequest = {
-      method: this.method,
-      url: this.url,
-      headers: { ...this.headers },
-      body: body === null ? null : JSON.parse(body),
-    }
-    requests.push(request)
-
-    setTimeout(() => {
-      const reply = handler(request)
-
-      if (reply === 'network-error') {
-        this.onerror?.({})
-        return
-      }
-      this.readyState = 4
-      this.status = reply.status
-      if (reply.body !== undefined) {
-        this.responseText = typeof reply.body === 'string' ? reply.body : JSON.stringify(reply.body)
-        this.responseHeaders = 'content-type: application/json\r\n'
-      }
-      this.onloadend?.()
-    })
-  }
-}
-
 function summary(): string[] {
   return requests.map((request) => `${request.method} ${request.url}`)
 }
@@ -159,17 +90,17 @@ const serverFailures: ReadonlyArray<readonly [string, Reply]> = [
 ]
 
 beforeEach(() => {
-  requests = []
   issuedCsrfTokens = 0
   handler = realisticBackend
-  vi.stubGlobal('XMLHttpRequest', FakeXMLHttpRequest)
+  fakeXhr = installFakeXhr(() => handler)
+  requests = fakeXhr.requests
 })
 
 afterEach(() => {
-  vi.unstubAllGlobals()
   vi.restoreAllMocks()
   clearCookie(CSRF_COOKIE)
   clearCookie('XSRF-TOKEN', '; Path=/')
+  fakeXhr.uninstall()
 })
 
 describe('fetchCsrf', () => {
