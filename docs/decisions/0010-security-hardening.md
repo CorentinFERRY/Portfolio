@@ -106,8 +106,19 @@ The API sets its headers in `SecurityConfig` through Spring Security.
   `Access-Control-Allow-Origin` there, on a GET as on a preflight. The admin
   dashboard is served from the same origin, which is not a CORS request and
   is not affected (`AdminRepositoriesCorsTest`, mutation MR11 in
-  `docs/slice10-requirements.md`). `GET /api/auth/me` still falls under
-  `/api/**`, a debt for slice 10b.
+  `docs/slice10-requirements.md`).
+- Slice 10b: the auth routes are out of CORS too, by the same empty
+  configuration, registered on `/api/auth/**` before `/api/**`. They have no
+  legitimate cross-origin client, and the whole prefix is covered so that an
+  auth route added later is refused by default. The order is proven by
+  mutation MA2: registered after `/api/**`, the rule has no effect and a
+  listed origin gets `Access-Control-Allow-Origin` again
+  (`AuthRoutesCorsTest`, `AuthCorsConfigTest`,
+  `docs/slice10b-requirements.md`).
+- A pattern registered twice keeps only the last configuration: the source
+  stores its patterns in a `Map` (`DEDUIT` from the bytecode of
+  `registerCorsConfiguration` in spring-web 7.0.9). A second registration on
+  an existing pattern replaces the first one silently, it does not add to it.
 - The source is passed to `.cors(...)` directly, not published as a bean.
   `DEDUIT` from the jar: Spring Security applies `cors(withDefaults())` as soon
   as a bean of type `UrlBasedCorsConfigurationSource` exists, so with a bean,

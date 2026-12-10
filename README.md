@@ -344,10 +344,10 @@ a `PUT` or `DELETE` without the CSRF token answers 403, since the CSRF check
 runs first.
 
 `/api/admin/**` requires the session cookie, and its `PUT` and `DELETE`
-routes also require the CSRF token. A request from another origin is refused,
-even from an origin of the CORS allow list. Two cookies, both `Secure`,
-`SameSite=Strict`, `Path=/` and without `Domain`, as the `__Host-` prefix
-requires:
+routes also require the CSRF token. On `/api/admin/**` and `/api/auth/**`, a
+request from another origin is refused, even from an origin of the CORS allow
+list. Two cookies, both `Secure`, `SameSite=Strict`, `Path=/` and without
+`Domain`, as the `__Host-` prefix requires:
 - `__Host-portfolio_auth`: the signed session token, `HttpOnly`, with a
   `Max-Age` equal to the session lifetime
 - `__Host-XSRF-TOKEN`: the CSRF token, readable by the frontend, which sends

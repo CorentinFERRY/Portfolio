@@ -179,7 +179,8 @@ chance. MR15 (duplicates kept): 2 elements instead of 1.
 - Slice 10b: `GET /api/auth/me` still gets `Access-Control-Allow-Origin` from
   a listed origin. The risk is low, since no response allows credentials, so
   a browser cannot read a credentialed cross-origin answer. To handle with its
-  own tests and its own mutation.
+  own tests and its own mutation. Closed in slice 10b
+  (`docs/slice10b-requirements.md`, R1 and R2).
 - Slice 13: behind an HTTPS reverse proxy, Spring must read the original
   scheme and host (`server.forward-headers-strategy`). Otherwise the admin PUT
   and DELETE requests, for which the browser always sends `Origin`, would look
