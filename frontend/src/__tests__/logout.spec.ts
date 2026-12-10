@@ -50,7 +50,7 @@ function isDisabled(wrapper: VueWrapper): boolean {
 }
 
 async function openAdmin() {
-  const app = await mountAppAt('/', { ProjectList: true })
+  const app = await mountAppAt('/', { ProjectList: true, AdminRepositoryList: true })
   await app.router.push('/admin')
   await settle()
   return app

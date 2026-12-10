@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 
+import AdminRepositoryList from '../components/AdminRepositoryList.vue'
 import LogoutButton from '../components/LogoutButton.vue'
 import { me } from '../services/auth'
 
@@ -51,6 +52,14 @@ onBeforeUnmount(() => {
   </template>
   <template v-else>
     <h1>Administration</h1>
+    <nav aria-label="Administration">
+      <RouterLink to="/admin">Projets</RouterLink>
+    </nav>
+    <!-- An action for the whole administration: neither a link nor part of a tab. -->
     <LogoutButton @logged-out="openLogin" />
+    <section>
+      <h2>Projets</h2>
+      <AdminRepositoryList @session-expired="openLogin" />
+    </section>
   </template>
 </template>

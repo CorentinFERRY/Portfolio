@@ -29,7 +29,7 @@ afterEach(() => {
 })
 
 function openAt(path: string) {
-  return mountAppAt(path, { ProjectList: true })
+  return mountAppAt(path, { ProjectList: true, AdminRepositoryList: true })
 }
 
 function loginUrlWithRedirect(target: string): string {

@@ -27,7 +27,7 @@ afterEach(() => {
 })
 
 function openAt(path: string) {
-  return mountAppAt(path, { ProjectList: true })
+  return mountAppAt(path, { ProjectList: true, AdminRepositoryList: true })
 }
 
 async function retry(wrapper: VueWrapper): Promise<void> {
