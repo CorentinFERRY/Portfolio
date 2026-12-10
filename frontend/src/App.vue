@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import ProjectList from './components/ProjectList.vue'
+import { RouterView } from 'vue-router'
 </script>
 
 <template>
-  <h1>Portfolio</h1>
-  <ProjectList />
+  <RouterView />
 </template>
