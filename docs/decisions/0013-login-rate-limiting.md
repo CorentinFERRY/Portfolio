@@ -128,8 +128,15 @@ public, so the route is considered known to everyone.
 
 ### Frontend
 
-- Not changed in this slice: a 429 currently gives `AuthUnavailableError`
-  and its generic message.
+- Amended in slice 11: a 429 on login gives `TooManyAttemptsError` and the
+  fixed message "Trop de tentatives de connexion, réessayez plus tard".
+  Slice 9b had left it under the generic error. The requirements and their
+  tests are in `docs/slice11-requirements.md`.
+- `Retry-After` is not read: it holds the length of the window, not the time
+  left, so a countdown would be wrong.
+- The button stays enabled, since a refused attempt does not extend the
+  block. Nothing is retried automatically, and no new CSRF token is fetched,
+  since the 429 leaves it valid.
 
 ## Consequences and limits
 
@@ -151,7 +158,6 @@ public, so the route is considered known to everyone.
 - `LIMITE` (malformed body): a 401 for a malformed body runs no BCrypt and
   answers faster than a wrong password. This reveals the shape of the
   request, not the username. Recorded, not fixed.
-- `LIMITE` (frontend): the frontend does not tell the 429 apart.
 - `LIMITE`: the security headers are global, so a mutation that removes one
   of them is not specific to the 429.
 - `LIMITE`: a 403 CSRF has no possible mutation proving that it takes no
@@ -170,5 +176,3 @@ in `docs/slice9b-requirements.md`, not copied here.
 - `POINT OUVERT` (slice 13): a scope per address behind the proxy, with an
   explicit trust in the forwarded headers such as `X-Forwarded-For`; review
   then the exclusion of the address from the logs.
-- `POINT OUVERT` (router slice): a typed error and a dedicated message for
-  the 429 in the frontend.

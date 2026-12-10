@@ -385,13 +385,15 @@ its xhr adapter):
   still resolves: the admin is signed in or out, and the next action fetches
   a token first ("resolves when the login succeeds but the next csrf fetch
   fails", "resolves when the logout succeeds but the next csrf fetch fails").
-- Two typed errors: `InvalidCredentialsError` for any 401 on login,
-  `AuthUnavailableError` for everything else (400, 403, 5xx, network, invalid
-  body). They keep no response, no axios error and no `cause`; a sentinel in
-  the server body appears neither in the message, nor in `JSON.stringify`,
-  nor in the cause ("keeps no server detail and no credential in
-  InvalidCredentialsError", and the "rejects with the generic error on ..."
-  cases of each function).
+- Three typed errors: `InvalidCredentialsError` for any 401 on login,
+  `TooManyAttemptsError` for a 429 on login (added in slice 11, see ADR
+  0013), `AuthUnavailableError` for everything else (400, 403, 5xx, network,
+  timeout, invalid body). They keep no response, no axios error and no
+  `cause`; a sentinel in the server body appears neither in the message, nor
+  in `JSON.stringify`, nor in the cause ("keeps no server detail and no
+  credential in InvalidCredentialsError", the same test for
+  TooManyAttemptsError, and the "rejects with the generic error on ..." cases
+  of each function).
 - `me` returns `{ username }` only, or `null` on a 401 ("returns only the
   username of the signed-in admin", "returns null when signed out (401)").
 - No `localStorage` or `sessionStorage` ("never touches localStorage or
@@ -400,16 +402,20 @@ its xhr adapter):
 Login form (`components/LoginForm.vue`, tested by `LoginForm.spec.ts`, which
 mocks the service and only knows its typed errors):
 
-- The component keeps an error code, not a text, and renders one of two
+- The component keeps an error code, not a text, and renders one of three
   fixed messages by interpolation: "Identifiants incorrects" for
-  `InvalidCredentialsError`, "Une erreur est survenue, réessayez" for any
-  other error. The message never names a field, and no server or error text
-  is rendered ("shows the single generic message on InvalidCredentialsError",
-  "never names the username or the password in the message", "shows the
-  distinct generic message on AuthUnavailableError", "shows the distinct
-  generic message, never the error text, on an unexpected error"). One end
-  to end test runs the real service with a sentinel in a 401 and a 500 ("never
-  renders the server text of a 401 or a 500").
+  `InvalidCredentialsError`, "Trop de tentatives de connexion, réessayez plus
+  tard" for `TooManyAttemptsError` (added in slice 11), "Une erreur est
+  survenue, réessayez" for any other error. The message never names a field,
+  and no server or error text is rendered ("shows the single generic message
+  on InvalidCredentialsError", "never names the username or the password in
+  the message", "shows the dedicated message on TooManyAttemptsError", "shows
+  the distinct generic message on AuthUnavailableError", "shows the distinct
+  generic message, never the error text, on an unexpected error"). Three end
+  to end tests run the real service: a sentinel in a 401 and a 500 ("never
+  renders the server text of a 401 or a 500"), a sentinel in a 429 ("shows
+  the blocked message, never the server text, on a 429"), and a silent
+  backend ("enables the button again when the backend never answers").
 - The message is in a `role="alert"` element, present only after an error
   ("shows the message in a role alert element only after an error").
 - The password field is `type="password"`; the fields declare
@@ -426,20 +432,36 @@ mocks the service and only knows its typed errors):
   InvalidCredentialsError", "enables the button again after
   AuthUnavailableError").
 
+Timeouts (added in slice 11, requirements in `docs/slice11-requirements.md`):
+
+- 10 s for each auth request, 20 s for `GET /api/projects`. A timeout gives
+  the generic error of the service, without a new type ("gives up on a silent
+  login at 10 s, not before" and its csrf, logout and me cases;
+  `projects-timeout.spec.ts`, "gives up on a silent backend at 20 s, not
+  before").
+- The backend waits for GitHub up to `GITHUB_LOAD_TIMEOUT_MS`, 15 s by
+  default, before its 503. The 20 s leave a margin of 5 s; a shorter browser
+  limit would hide the 503. The two values are not linked: raising
+  `GITHUB_LOAD_TIMEOUT_MS` to about 20 s or more requires raising
+  `PROJECTS_TIMEOUT_MS` in `services/projects.ts` too.
+- The limit applies to each request. A login sends up to three of them (csrf,
+  login, csrf), so it lasts 30 s at worst (`DEDUIT`).
+- If the csrf fetch that follows a successful login never answers, the login
+  still succeeds, once that fetch has timed out: the admin is already signed
+  in ("resolves when the login succeeds but the next csrf fetch never
+  answers").
+
 Limits of the frontend:
 
-- `LIMITE`: no `timeout` on the axios calls of the frontend, neither the auth
-  instance nor the call of `services/projects.ts`. A silent backend leaves
-  the promise pending and the login button disabled.
-- `LIMITE`: `LoginForm.vue` is not mounted anywhere until the router slice;
-  it is tested as a component only.
-- `LIMITE`: the fake `XMLHttpRequest` is duplicated in `auth.spec.ts` and
-  `LoginForm.spec.ts`. It reads the test's response handler when it answers,
-  not when the request is sent, so a request left pending by a failing test
-  would be answered during the next test. All requests are awaited today, and
-  every mutation of the auth service failed exactly the predicted tests. To
-  fix when the fake is shared: capture the handler at send time and fail the
-  `afterEach` if a request is still pending.
+- `LIMITE`: a login given up by the browser may still have been processed,
+  and counted as an attempt, by the backend (`DEDUIT`).
+- `LIMITE`: `LoginForm.vue` is not mounted anywhere until the router is
+  added; it is tested as a component only.
+- Closed in slice 11: the missing timeouts, see above.
+- Closed in slice 11: the fake `XMLHttpRequest`, formerly duplicated in
+  `auth.spec.ts` and `LoginForm.spec.ts`, is shared in `fakeXhr.ts`. It reads
+  the handler when the request is sent, not when it answers, and its teardown
+  fails if a request is still pending (`fakeXhr.spec.ts`).
 
 ## Deviations from the RFCs
 
