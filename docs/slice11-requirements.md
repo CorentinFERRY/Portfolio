@@ -11,12 +11,12 @@ tracked document refers to an untracked file.
 
 The Mutation column lists only mutations that were observed red. Each one was
 made after the commits it targets, on a clean tree, as a single change to one
-file, except MF18, MF33 and MF46, double mutations across two files, announced
-as such. In group 1 only the named files were run, with
-`npm test -- <files>`; in group 2 the whole suite was run, with `npm test`,
-except for MF20. The cause was read in the Vitest output, then the mutated
-files were restored with `git restore --worktree` and `git diff` was empty
-again. `DEDUIT` has the meaning given in ADR 0010.
+file, except MF18, MF33, MF46 and MF122, double mutations across two files,
+announced as such. In group 1 only the named files were run, with
+`npm test -- <files>`; in groups 2 and 3 the whole suite was run, with
+`npm test`, except for MF20. The cause was read in the Vitest output, then the
+mutated files were restored with `git restore --worktree` and `git diff` was
+empty again. `DEDUIT` has the meaning given in ADR 0010.
 
 ## Group 1: frontend debts
 
@@ -233,3 +233,151 @@ of `main.spec.ts` and the preconditions of R26 can fail.
   least one mutation.
 - Existing test changed: `App.spec.ts` now mounts the application with its
   router. Its 3 assertions are unchanged.
+
+## Group 3: admin repository service
+
+Decisions are in `docs/decisions/0016-admin-repository-service.md`.
+
+### Counts
+
+| File | Tests |
+| --- | --- |
+| `adminRepositories.spec.ts` (added) | 23 |
+| `repositorySelection.spec.ts` (added) | 32 |
+
+Whole frontend suite (`npm test`): `Test Files  19 passed (19)`,
+`Tests  216 passed (216)`. The delta is 55 tests over the 161 of group 2. No
+existing test was changed.
+
+Both files run the real service and the real axios against the shared fake
+`XMLHttpRequest`. `repositorySelection.spec.ts` loads the service again before
+each test, so that no shared csrf fetch goes from one test to the next. The
+helpers of both files are in `serviceErrors.ts`.
+
+### Requirements and observed mutations
+
+"Change" means the `PUT` or the `DELETE` of a selection. R32 to R38 are proven
+by `adminRepositories.spec.ts`, R39 to R50 by `repositorySelection.spec.ts`.
+
+| # | Requirement | Test | Mutation observed red | State |
+| --- | --- | --- | --- | --- |
+| R32 | The list comes from `GET /api/admin/repositories`, a relative URL, without a body, and keeps the order of the backend, null fields and the empty list included | "sends GET /api/admin/repositories with a relative url and no body", "returns the repositories in order, null fields included" and "returns an empty list" | MF109: `expected [ 'GET /api/admin/repository' ] to deeply equal [ 'GET /api/admin/repositories' ]`; MF110: `expected {} to be null`; MF112: the list in the reverse order; MF71, MF72: `promise rejected "AdminUnavailableError…" instead of resolving` | Proven |
+| R33 | Each repository is returned with exactly six fields, whatever the backend adds | "returns only the six fields of each repository" | MF73: `expected [ { id: 1, name: 'one', …(5) }, …(1) ] to strictly equal [ { id: 1, name: 'one', …(4) }, …(1) ]` | Proven |
+| R34 | A 401 on the list gives `SessionExpiredError` | "rejects a 401 with SessionExpiredError" | MF61: `expected AdminUnavailableError … to be an instance of SessionExpiredError` | Proven |
+| R35 | On the list, 403, 500, 502, 503 and a network error give `AdminUnavailableError` | "rejects with AdminUnavailableError on ..." (5 cases) | MF111: `expected UnknownOutcomeError … to be an instance of AdminUnavailableError` | Proven |
+| R36 | A 200 whose body is not a list of valid repositories gives `AdminUnavailableError`; one invalid entry rejects the whole list | "rejects with AdminUnavailableError on a 200 with ..." (12 cases) | MF62, MF63: a `TypeError` instead of `AdminUnavailableError`; MF64 to MF70, MF72: `expected a rejection` | Proven |
+| R37 | The list is given up at 20 s, not before, with `AdminUnavailableError` | "gives up on a silent list at 20 s, not before" | MF59: `after 20 000 ms: expected 'pending' to be 'rejected'`; MF60: `after 19 999 ms: expected 'rejected' to be 'pending'`; MF109: `the silent request is sent`; MF111: the wrong type | Proven |
+| R38 | The errors of the list keep nothing of the server: fixed message, no `cause`, no property other than `name` | The tests of R34 to R37 | MF74 to MF76: the message `not to contain 'SECRET_SERVER_DETAIL'`; MF113, MF114: `expected 'kept' to be undefined`; MF117, MF118: `expected [ 'name', 'kept' ] to deeply equal [ 'name' ]` | Proven, with the limit R38 and R49 |
+| R39 | A change fetches a csrf token, then sends one request, without a body | "fetches a csrf token, then sends ... without a body" (2 cases) | MF78: the csrf fetch missing; MF79: `expected {} to be null`; MF80: one `GET /api/auth/csrf` too many; MF95: the other method | Proven |
+| R40 | The `X-XSRF-TOKEN` header of a change comes from the `__Host-XSRF-TOKEN` cookie, not from `XSRF-TOKEN` | "sends X-XSRF-TOKEN on ... from the __Host-XSRF-TOKEN cookie, not from XSRF-TOKEN" (2 cases) | MF77: `expected 'wrong-cookie' to be 'token-1'`; MF78: `expected undefined to be 'token-1'` | Proven, with the limit R40 |
+| R41 | An invalid id gives `AdminUnavailableError` and sends nothing, not even the csrf fetch | "sends nothing at all for ..." (`PUT` 1.5, `DELETE` NaN) | MF83a: `requests sent: expected [ 'GET /api/auth/csrf', …(1) ] to deeply equal []`; MF83b: the same with the csrf fetch alone; MF108: the wrong type | Proven |
+| R42 | When the csrf fetch fails, the change is not sent and gives `AdminUnavailableError` | "does not send ... when the csrf fetch fails" (2 cases) | MF107: `expected [ 'GET /api/auth/csrf', …(1) ] to deeply equal [ 'GET /api/auth/csrf' ]`, the type being right; MF81: `expected a rejection`; MF82: `expected UnknownOutcomeError … to be an instance of AdminUnavailableError` | Proven |
+| R43 | A 401 on a change gives `SessionExpiredError` | "rejects a 401 on ... with SessionExpiredError" (2 cases) | MF84: `expected UnknownOutcomeError … to be an instance of SessionExpiredError` | Proven |
+| R44 | A 403 on a change gives `RequestForbiddenError`, and the change is not sent again | "rejects a 403 on ... with RequestForbiddenError" (2 cases) | MF85: `expected UnknownOutcomeError … to be an instance of RequestForbiddenError`; MF86: one change too many | Proven |
+| R45 | The code `repository_not_found` gives `RepositoryNotFoundError` | "rejects repository_not_found on PUT with RepositoryNotFoundError" | MF88: `expected UnknownOutcomeError … to be an instance of RepositoryNotFoundError` | Proven |
+| R46 | The codes `invalid_request`, `github_error` and `github_unavailable` give `AdminUnavailableError`: the change was not applied | "rejects with AdminUnavailableError on ..." (`PUT` 400, 502 and 503, `DELETE` 400) | MF89 to MF91: `expected UnknownOutcomeError … to be an instance of AdminUnavailableError` | Proven |
+| R47 | Any other answer to a change, a 200 and a network error included, gives `UnknownOutcomeError`, and the change is not sent again | "rejects ... with UnknownOutcomeError on ..." (500, 502 and 404 without a known code, 200, network error, for each method: 10 cases) | MF87: `expected RepositoryNotFoundError … to be an instance of UnknownOutcomeError`; MF92: the same with `AdminUnavailableError`; MF93: `expected a rejection`; MF94: one change too many | Proven |
+| R48 | A silent change is given up at 20 s, not before, with `UnknownOutcomeError` | "gives up on a silent ... at 20 s, not before" (2 cases) | MF59: `after 20 000 ms: expected 'pending' to be 'rejected'`; MF60: `after 19 999 ms: expected 'rejected' to be 'pending'`; MF92: the wrong type | Proven |
+| R49 | The errors of a change keep nothing of the server, as in R38 | The tests of R41 to R48 | MF96 to MF100, MF122: the message `not to contain 'SECRET_SERVER_DETAIL'`; MF101: `expected AxiosError … to be undefined`; MF102: `expected [ 'name', 'code' ] to deeply equal [ 'name' ]`; MF113 to MF121: `cause` or a property kept | Proven, with the limit R38 and R49 |
+| R50 | Simultaneous changes share one csrf fetch; its failure rejects them all, and a later change fetches again, after a success or a failure | "sends two simultaneous changes after a single csrf fetch", "rejects both changes when the shared fetch fails, then fetches again" and "fetches again for a later change" | MF103: one `GET /api/auth/csrf` too many; MF104, MF105: `requests once a new change is made: expected [ 'GET /api/auth/csrf' ] to deeply equal [ 'GET /api/auth/csrf', …(2) ]`; MF106: `errors of the PUT and of the DELETE` | Proven, with the limit R50 |
+
+### Mutations
+
+Every mutation ran the whole suite of 216 tests. The edits are in
+`adminRepositories.ts`, unless another file is named. A red is counted under
+the requirement whose assertion failed: a test of R43 that fails because the
+error keeps the server text counts for R49. "Pending" counts the secondary
+errors `requests still pending at the end of the test`, raised by the teardown
+of a test that is already red.
+
+| # | Edit | Red |
+| --- | --- | --- |
+| MF59 | `timeout` removed | 3: R37, R48 (2); 3 pending |
+| MF60 | Timeout of 10 s | 3: R37, R48 (2) |
+| MF61 | List: 401 branch removed | 1: R34 |
+| MF62 | List: `Array.isArray` removed | 2: R36 (2) |
+| MF63 | List: check of a null entry removed | 1: R36 |
+| MF64 | `isSafeInteger` replaced by `isInteger` | 1: R36 |
+| MF65 | `> 0` removed from the id check | 1: R36 |
+| MF66 | Check of `name` removed | 1: R36 |
+| MF67 | Check of `description` removed | 1: R36 |
+| MF68 | Check of `language` removed | 1: R36 |
+| MF69 | Check of `pushedAt` removed | 1: R36 |
+| MF70 | Check of `selected` removed | 1: R36 |
+| MF71 | `null` refused in the nullable fields | 3: R32 (2), R33 |
+| MF72 | `every` replaced by `some` | 3: R32, R36 (2) |
+| MF73 | List: received objects returned as they are | 1: R33 |
+| MF74 | List: body of a failed answer in the message | 4: R38 |
+| MF75 | List: body of an invalid 200 in the message | 12: R38 |
+| MF76 | List: body of a 401 in the message | 1: R38 |
+| MF77 | `CSRF_SETTINGS` removed | 2: R40 (2) |
+| MF78 | csrf fetch removed | 30: R39 (2), R40 (2), R42 (2), R43 (2), R44 (2), R45, R46 (4), R47 (10), R48 (2), R50 (3); 3 pending |
+| MF79 | Change: body `{}` sent | 2: R39 (2) |
+| MF80 | csrf token fetched again after a success | 5: R39 (2), R50 (3) |
+| MF81 | Failure of the csrf fetch ignored | 3: R42 (2), R50; 1 pending |
+| MF82 | Failure of the csrf fetch gives `UnknownOutcomeError` | 3: R42 (2), R50 |
+| MF83a | Id guard removed | 2: R41 (2), the csrf fetch and the change are sent |
+| MF83b | Id guard moved after the csrf fetch | 2: R41 (2), the csrf fetch alone is sent |
+| MF84 | Change: 401 branch removed | 2: R43 (2) |
+| MF85 | Change: 403 branch removed | 2: R44 (2) |
+| MF86 | Change sent again after a 403 | 2: R44 (2) |
+| MF87 | `repository_not_found` recognized by the status 404 | 2: R47 (2) |
+| MF88 | `repository_not_found` branch removed | 1: R45 |
+| MF89 | `invalid_request` removed from the codes | 2: R46 (2) |
+| MF90 | `github_error` removed from the codes | 1: R46 |
+| MF91 | `github_unavailable` removed from the codes | 1: R46 |
+| MF92 | Change: `AdminUnavailableError` by default | 12: R47 (10), R48 (2) |
+| MF93 | Change: any 2xx accepted as a success | 2: R47 (2) |
+| MF94 | Change sent again after a network error | 2: R47 (2) |
+| MF95 | `PUT` and `DELETE` swapped | 26: R39 (2), R43 (2), R44 (2), R45, R46 (4), R47 (10), R48 (2), R50 (3); 2 pending |
+| MF96 | Change: body of a 401 in the message | 2: R49 (2) |
+| MF97 | Change: body of a 403 in the message | 2: R49 (2) |
+| MF98 | Change: body of `repository_not_found` in the message | 1: R49 |
+| MF99 | Change: body of an unknown outcome in the message | 8: R49 (8) |
+| MF100 | Change: body of the codes of R46 in the message | 4: R49 (4) |
+| MF101 | `UnknownOutcomeError` keeps the axios error as `cause` | 12: R49 (12) |
+| MF102 | Server code of R46 kept as a property | 4: R49 (4) |
+| MF103 | csrf fetch not shared | 2: R50 (2) |
+| MF104 | Shared csrf fetch never forgotten | 2: R50 (2) |
+| MF105 | Shared csrf fetch forgotten after a success only | 1: R50 |
+| MF106 | `UnknownOutcomeError` for the change that waits for the csrf fetch of another | 1: R50 |
+| MF107 | Failure of the csrf fetch: change sent, then `AdminUnavailableError` | 3: R42 (2), R50 |
+| MF108 | Id guard: `UnknownOutcomeError` | 2: R41 (2) |
+| MF109 | List: URL `/repository` | 2: R32, R37; 1 pending |
+| MF110 | List: body `{}` sent | 1: R32 |
+| MF111 | List: a failure gives `UnknownOutcomeError` | 6: R35 (5), R37 |
+| MF112 | List returned in the reverse order | 2: R32, R33 |
+| MF113 | `cause` set in `AdminUnavailableError` | 26: R38 (18), R49 (8) |
+| MF114 | `cause` set in `SessionExpiredError` | 3: R38, R49 (2) |
+| MF115 | `cause` set in `RequestForbiddenError` | 2: R49 (2) |
+| MF116 | `cause` set in `RepositoryNotFoundError` | 1: R49 |
+| MF117 | Property added to `AdminUnavailableError` | 26: R38 (18), R49 (8) |
+| MF118 | Property added to `SessionExpiredError` | 3: R38, R49 (2) |
+| MF119 | Property added to `RequestForbiddenError` | 2: R49 (2) |
+| MF120 | Property added to `RepositoryNotFoundError` | 1: R49 |
+| MF121 | Property added to `UnknownOutcomeError` | 12: R49 (12) |
+| MF122a | `auth.ts`: the error of `fetchCsrf()` holds the body of the answer in its message | 3: `auth.spec.ts`, fetchCsrf, "rejects with the generic error on ..." (403, 500, 503) |
+| MF122b | Message of the csrf error copied into `AdminUnavailableError` | 0, as intended |
+| MF122 | Double mutation: MF122a and MF122b together | 5: the 3 of MF122a, R49 (2) |
+
+No mutation survived, except MF122b, as intended: two defences overlap. The
+error of `fetchCsrf()` holds nothing of the answer, and the admin service does
+not read it. Only the double mutation brings the server text into the error of
+a change, and the witness catches it.
+
+### Notes and limits
+
+- `LIMITE` (R38 and R49): the check of the witness in the message cannot fail
+  when the server has not answered, since there is no server text to find.
+  This concerns 3 checks, never seen red: the timeout of the list, the id
+  guard and the timeout of a change. The network error cases of R35 and R47
+  have the same limit, but share their assertion with cases that were seen
+  red. In all of them, the checks of `cause` and of the properties were seen
+  red.
+- The other 71 of the 74 checks of the two files were seen red under at least
+  one mutation, each of the three checks of `expectNothingKept` being counted
+  at each call.
+- `LIMITE` (R40): jsdom has no `cookieStore`, so only the synchronous read of
+  the cookie by axios is tested, see ADR 0016.
+- `LIMITE` (R50): the tests prove that a single csrf fetch is sent, not that
+  no race is possible on a real network, see ADR 0016.

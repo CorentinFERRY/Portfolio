@@ -367,11 +367,13 @@ Auth service (`services/auth.ts`, tested by `auth.spec.ts` with the real
 axios and a fake `XMLHttpRequest`, because axios adds the CSRF header inside
 its xhr adapter):
 
-- A dedicated axios instance, so the CSRF settings apply to the auth routes
-  only. `xsrfCookieName` is `__Host-XSRF-TOKEN`, since axios reads
-  `XSRF-TOKEN` by default ("sends X-XSRF-TOKEN from the __Host-XSRF-TOKEN
-  cookie, not from XSRF-TOKEN"). axios sends the header on same-origin
-  requests only.
+- A dedicated axios instance, so the CSRF settings do not apply to every axios
+  call. Amended in slice 11: they are exported as `CSRF_SETTINGS`, and the
+  admin repository service uses them too, see
+  `0016-admin-repository-service.md`. `xsrfCookieName` is
+  `__Host-XSRF-TOKEN`, since axios reads `XSRF-TOKEN` by default ("sends
+  X-XSRF-TOKEN from the __Host-XSRF-TOKEN cookie, not from XSRF-TOKEN"). axios
+  sends the header on same-origin requests only.
 - `xsrfHeaderName` is set to `X-XSRF-TOKEN`, the axios default (`OBSERVE`,
   axios 1.21.1). Removing it is an equivalent mutation, not run; the setting
   stays explicit as the contract with the backend.
@@ -443,7 +445,8 @@ Timeouts (added in slice 11, requirements in `docs/slice11-requirements.md`):
   default, before its 503. The 20 s leave a margin of 5 s; a shorter browser
   limit would hide the 503. The two values are not linked: raising
   `GITHUB_LOAD_TIMEOUT_MS` to about 20 s or more requires raising
-  `PROJECTS_TIMEOUT_MS` in `services/projects.ts` too.
+  `PROJECTS_TIMEOUT_MS` in `services/projects.ts` too, and `ADMIN_TIMEOUT_MS`
+  in `services/adminRepositories.ts` (ADR 0016).
 - The limit applies to each request. A login sends up to three of them (csrf,
   login, csrf), so it lasts 30 s at worst (`DEDUIT`).
 - If the csrf fetch that follows a successful login never answers, the login
