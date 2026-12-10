@@ -1,6 +1,7 @@
 import axios from 'axios'
 
 import type { AdminRepository } from '../types/adminRepository'
+import { CSRF_SETTINGS, fetchCsrf } from './auth'
 
 /**
  * The repositories as the admin sees them. Components only see the typed
@@ -16,11 +17,42 @@ export class SessionExpiredError extends Error {
   }
 }
 
-/** Any other failure: server or GitHub error, network error, timeout, bad body. */
+/** A change was refused with a 403: the CSRF token, or the origin, was not accepted. */
+export class RequestForbiddenError extends Error {
+  constructor() {
+    super('The change was forbidden')
+    this.name = 'RequestForbiddenError'
+  }
+}
+
+/** The repository to select is no longer among those GitHub returns. */
+export class RepositoryNotFoundError extends Error {
+  constructor() {
+    super('The repository was not found')
+    this.name = 'RepositoryNotFoundError'
+  }
+}
+
+/**
+ * The list could not be loaded, whatever the reason, or a change was
+ * certainly not applied: it was never sent, or the backend said why.
+ */
 export class AdminUnavailableError extends Error {
   constructor() {
     super('The admin repositories are unavailable')
     this.name = 'AdminUnavailableError'
+  }
+}
+
+/**
+ * A change was sent, but nothing tells whether it was applied: network error,
+ * timeout, or an answer the backend does not give by itself. Only the list
+ * can tell.
+ */
+export class UnknownOutcomeError extends Error {
+  constructor() {
+    super('The outcome of the change is unknown')
+    this.name = 'UnknownOutcomeError'
   }
 }
 
@@ -31,7 +63,16 @@ const ADMIN_TIMEOUT_MS = 20_000
 const http = axios.create({
   baseURL: '/api/admin',
   timeout: ADMIN_TIMEOUT_MS,
+  ...CSRF_SETTINGS,
 })
+
+// The codes the backend gives when it refuses a change before writing it.
+const REPOSITORY_NOT_FOUND = 'repository_not_found'
+const NOT_APPLIED_CODES: readonly unknown[] = [
+  'invalid_request',
+  'github_error',
+  'github_unavailable',
+]
 
 // The backend id is a 64-bit integer: above the safe integers, JSON.parse
 // rounds it, and it could then name another repository.
@@ -84,4 +125,65 @@ export async function getAdminRepositories(): Promise<AdminRepository[]> {
     pushedAt,
     selected,
   }))
+}
+
+/** The code of an error answer, only ever compared with the constants above. */
+function codeOf(data: unknown): unknown {
+  return typeof data === 'object' && data !== null ? (data as { error?: unknown }).error : undefined
+}
+
+// The code rather than the status, except for 401 and 403: a proxy can answer
+// 404, 502 or 503 too, and then nothing tells whether the change was applied.
+function changeErrorOf(error: unknown): Error {
+  const response = axios.isAxiosError(error) ? error.response : undefined
+  if (response?.status === 401) {
+    return new SessionExpiredError()
+  }
+  if (response?.status === 403) {
+    return new RequestForbiddenError()
+  }
+  const code = codeOf(response?.data)
+  if (code === REPOSITORY_NOT_FOUND) {
+    return new RepositoryNotFoundError()
+  }
+  if (NOT_APPLIED_CODES.includes(code)) {
+    return new AdminUnavailableError()
+  }
+  return new UnknownOutcomeError()
+}
+
+/**
+ * The CSRF token is fetched first, as for a login: without it, an expired
+ * session would answer 403 instead of 401. Nothing is sent again after a
+ * failure, the admin decides.
+ */
+async function changeSelection(method: 'put' | 'delete', id: number): Promise<void> {
+  if (!isRepositoryId(id)) {
+    throw new AdminUnavailableError()
+  }
+  try {
+    await fetchCsrf()
+  } catch {
+    throw new AdminUnavailableError()
+  }
+  try {
+    await http.request({
+      method,
+      url: `/repositories/${id}/selection`,
+      // The only success of the backend: a 200 would come from something else.
+      validateStatus: (status) => status === 204,
+    })
+  } catch (error) {
+    throw changeErrorOf(error)
+  }
+}
+
+/** Publishes a repository. Already published, it stays so. */
+export async function selectRepository(id: number): Promise<void> {
+  await changeSelection('put', id)
+}
+
+/** Unpublishes a repository. Not published, it stays so. */
+export async function deselectRepository(id: number): Promise<void> {
+  await changeSelection('delete', id)
 }
