@@ -2,7 +2,11 @@ import { DOMWrapper, flushPromises, mount, type VueWrapper } from '@vue/test-uti
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import AdminRepositoryList from '../components/AdminRepositoryList.vue'
-import { AdminUnavailableError, getAdminRepositories } from '../services/adminRepositories'
+import {
+  AdminUnavailableError,
+  getAdminRepositories,
+  SessionExpiredError,
+} from '../services/adminRepositories'
 import type { AdminRepository } from '../types/adminRepository'
 
 // The service is mocked here; adminRepositories.spec.ts runs the real one.
@@ -363,6 +367,37 @@ describe('AdminRepositoryList', () => {
 
       pending.resolve([])
       await flushPromises()
+    })
+
+    // The loading text stays: the page is about to be left.
+    it('emits sessionExpired, without any error, on a 401 of the list only', async () => {
+      listMock
+        .mockRejectedValueOnce(new AdminUnavailableError())
+        .mockRejectedValueOnce(new SessionExpiredError())
+      const wrapper = await mountList()
+      const view = () => ({
+        ...viewOf(wrapper),
+        sessionExpired: wrapper.emitted('sessionExpired')?.length ?? 0,
+      })
+      expect(view(), 'after another failure').toEqual({
+        requests: 1,
+        statuses: [],
+        alerts: [ERROR_TEXT],
+        boxes: 0,
+        reloadButtons: 1,
+        sessionExpired: 0,
+      })
+
+      await reload(wrapper)
+
+      expect(view(), 'after the 401').toEqual({
+        requests: 2,
+        statuses: [LOADING_TEXT],
+        alerts: [],
+        boxes: 0,
+        reloadButtons: 1,
+        sessionExpired: 1,
+      })
     })
   })
 })
