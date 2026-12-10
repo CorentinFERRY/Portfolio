@@ -69,6 +69,26 @@ async function caught(promise: Promise<unknown>): Promise<unknown> {
   )
 }
 
+interface Outcome {
+  state: 'pending' | 'resolved' | 'rejected'
+  error?: unknown
+}
+
+// Awaiting a promise that never settles would only end with the test timeout.
+function track(promise: Promise<unknown>): Outcome {
+  const outcome: Outcome = { state: 'pending' }
+  promise.then(
+    () => {
+      outcome.state = 'resolved'
+    },
+    (error: unknown) => {
+      outcome.state = 'rejected'
+      outcome.error = error
+    },
+  )
+  return outcome
+}
+
 function expectNoServerDetail(error: unknown, ...secrets: string[]): void {
   const typed = error as Error & { cause?: unknown }
 
@@ -97,6 +117,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.restoreAllMocks()
   clearCookie(CSRF_COOKIE)
   clearCookie('XSRF-TOKEN', '; Path=/')
@@ -287,6 +308,53 @@ describe('me', () => {
 
     expect(error).toBeInstanceOf(AuthUnavailableError)
     expectNoServerDetail(error)
+  })
+})
+
+describe('timeout', () => {
+  const credentials = { username: 'SECRET_USERNAME', password: 'SECRET_PASSWORD' }
+
+  it.each([
+    ['csrf', 'GET', '/api/auth/csrf', () => fetchCsrf()],
+    ['login', 'POST', '/api/auth/login', () => login(credentials)],
+    ['logout', 'POST', '/api/auth/logout', () => logout()],
+    ['me', 'GET', '/api/auth/me', () => me()],
+  ] as const)('gives up on a silent %s at 10 s, not before', async (_label, method, url, call) => {
+    vi.useFakeTimers()
+    handler = failing(method, url, 'silent')
+
+    const outcome = track(call())
+    await vi.advanceTimersByTimeAsync(0)
+    expect(summary().slice(-1), 'the silent request is sent').toEqual([`${method} ${url}`])
+
+    await vi.advanceTimersByTimeAsync(9_999)
+    expect(outcome.state, 'after 9 999 ms').toBe('pending')
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(outcome.state, 'after 10 000 ms').toBe('rejected')
+    expect(outcome.error).toBeInstanceOf(AuthUnavailableError)
+    expectNoServerDetail(outcome.error, credentials.username, credentials.password)
+  })
+
+  it('resolves when the login succeeds but the next csrf fetch never answers', async () => {
+    vi.useFakeTimers()
+    let csrfFetches = 0
+    handler = (request) => {
+      if (is(request, 'GET', '/api/auth/csrf')) {
+        csrfFetches += 1
+        if (csrfFetches === 2) {
+          return 'silent'
+        }
+      }
+      return realisticBackend(request)
+    }
+
+    const outcome = track(login(credentials))
+    await vi.advanceTimersByTimeAsync(10)
+    expect(summary()).toEqual(['GET /api/auth/csrf', 'POST /api/auth/login', 'GET /api/auth/csrf'])
+
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(outcome.state, 'once the second csrf fetch has timed out').toBe('resolved')
   })
 })
 

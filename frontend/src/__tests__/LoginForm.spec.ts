@@ -6,7 +6,7 @@ import { AuthUnavailableError, InvalidCredentialsError, login } from '../service
 import { installFakeXhr, type FakeXhr, type RecordedRequest, type Reply } from './fakeXhr'
 
 // The form only knows the typed errors of the service: the service is the only
-// module that touches axios. One end-to-end test below runs the real service.
+// module that touches axios. The end-to-end tests below run the real service.
 vi.mock('../services/auth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/auth')>()),
   login: vi.fn(),
@@ -237,6 +237,7 @@ describe('LoginForm with the real auth service', () => {
   })
 
   afterEach(() => {
+    vi.useRealTimers()
     fakeXhr.uninstall()
   })
 
@@ -258,5 +259,23 @@ describe('LoginForm with the real auth service', () => {
 
     expect(wrapper.html()).not.toContain(SENTINEL)
     expect(loginReplies).toHaveLength(0)
+  })
+
+  it('enables the button again when the backend never answers', async () => {
+    vi.useFakeTimers()
+    loginReplies = ['silent']
+    const wrapper = mount(LoginForm)
+
+    await fillAndSubmit(wrapper)
+    await vi.advanceTimersByTimeAsync(10)
+    expect(loginReplies, 'the login request was sent').toHaveLength(0)
+    expect(wrapper.get('button[type="submit"]').attributes()).toHaveProperty('disabled')
+
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(
+      wrapper.get('button[type="submit"]').attributes(),
+      'button once the login has timed out',
+    ).not.toHaveProperty('disabled')
+    expect(alertText(wrapper)).toBe(GENERIC_ERROR_TEXT)
   })
 })

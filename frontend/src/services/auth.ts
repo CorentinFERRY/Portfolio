@@ -24,7 +24,7 @@ export class InvalidCredentialsError extends Error {
   }
 }
 
-/** Any other failure: CSRF refusal, server error, network error, bad body. */
+/** Any other failure: CSRF refusal, server error, network error, timeout, bad body. */
 export class AuthUnavailableError extends Error {
   constructor() {
     super('Authentication is unavailable')
@@ -32,12 +32,17 @@ export class AuthUnavailableError extends Error {
   }
 }
 
+// Without a limit, a silent backend would leave the login button disabled for
+// ever. It applies to each request, and a login sends up to three of them.
+const AUTH_TIMEOUT_MS = 10_000
+
 // The backend names its CSRF cookie __Host-XSRF-TOKEN, while axios looks for
 // XSRF-TOKEN by default. The header name is the axios default, kept explicit
 // as the contract with the backend. axios sends it on same-origin requests
 // only.
 const http = axios.create({
   baseURL: '/api/auth',
+  timeout: AUTH_TIMEOUT_MS,
   xsrfCookieName: '__Host-XSRF-TOKEN',
   xsrfHeaderName: 'X-XSRF-TOKEN',
 })
