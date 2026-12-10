@@ -48,15 +48,21 @@ export class AuthUnavailableError extends Error {
 // ever. It applies to each request, and a login sends up to three of them.
 const AUTH_TIMEOUT_MS = 10_000
 
-// The backend names its CSRF cookie __Host-XSRF-TOKEN, while axios looks for
-// XSRF-TOKEN by default. The header name is the axios default, kept explicit
-// as the contract with the backend. axios sends it on same-origin requests
-// only.
+/**
+ * The backend names its CSRF cookie __Host-XSRF-TOKEN, while axios looks for
+ * XSRF-TOKEN by default. The header name is the axios default, kept explicit
+ * as the contract with the backend. axios sends it on same-origin requests
+ * only. Exported so that every service that changes data shares one contract.
+ */
+export const CSRF_SETTINGS = {
+  xsrfCookieName: '__Host-XSRF-TOKEN',
+  xsrfHeaderName: 'X-XSRF-TOKEN',
+} as const
+
 const http = axios.create({
   baseURL: '/api/auth',
   timeout: AUTH_TIMEOUT_MS,
-  xsrfCookieName: '__Host-XSRF-TOKEN',
-  xsrfHeaderName: 'X-XSRF-TOKEN',
+  ...CSRF_SETTINGS,
 })
 
 function statusOf(error: unknown): number | undefined {
