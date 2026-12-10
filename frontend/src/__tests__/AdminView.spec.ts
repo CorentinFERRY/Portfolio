@@ -47,6 +47,15 @@ describe('/admin', () => {
     await settle()
   })
 
+  it('announces the session check as a status', async () => {
+    backend.meReplies.push(SIGNED_IN)
+    const { wrapper } = await openAt('/admin')
+
+    expect(wrapper.get('[role="status"]').text()).toBe('Vérification de la session…')
+
+    await settle()
+  })
+
   it('opens on a 200, after a single call', async () => {
     backend.meReplies.push(SIGNED_IN)
     const { wrapper, router } = await openAt('/admin')

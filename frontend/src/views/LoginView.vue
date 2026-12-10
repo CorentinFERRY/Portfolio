@@ -43,6 +43,6 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <p v-if="checking">Vérification de la session…</p>
+  <p v-if="checking" role="status">Vérification de la session…</p>
   <LoginForm v-else @authenticated="openAdmin" />
 </template>

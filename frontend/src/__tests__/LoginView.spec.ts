@@ -60,6 +60,15 @@ describe('/admin/login', () => {
     })
   })
 
+  it('announces the session check as a status', async () => {
+    backend.meReplies.push(SIGNED_OUT)
+    const { wrapper } = await openAt('/admin/login')
+
+    expect(wrapper.get('[role="status"]').text()).toBe('Vérification de la session…')
+
+    await settle()
+  })
+
   it.each<[string, Reply]>([
     ['a 500', { status: 500 }],
     ['a network error', 'network-error'],

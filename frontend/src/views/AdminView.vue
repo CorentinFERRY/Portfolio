@@ -44,7 +44,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <p v-if="state === 'checking'">Vérification de la session…</p>
+  <p v-if="state === 'checking'" role="status">Vérification de la session…</p>
   <template v-else-if="state === 'error'">
     <p role="alert">Impossible de vérifier la session pour le moment.</p>
     <button type="button" @click="checkSession">Réessayer</button>
