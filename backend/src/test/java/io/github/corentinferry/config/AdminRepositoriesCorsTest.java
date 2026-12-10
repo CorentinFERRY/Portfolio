@@ -12,23 +12,18 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
-import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.web.FilterChainProxy;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
-import org.springframework.web.filter.CorsFilter;
-import org.springframework.web.util.ServletRequestPathUtils;
 
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -40,6 +35,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static testsupport.CorsSourceReader.corsSourceOf;
+import static testsupport.CorsSourceReader.parsedRequest;
 
 /**
  * R19, R35 and R45: the admin routes are out of CORS. Even a listed origin,
@@ -179,11 +176,10 @@ class AdminRepositoriesCorsTest {
 	// R35, the admin layer on its own. The preflight test above cannot tell it
 	// apart: /api/** allows GET only, so a PUT preflight is refused there too.
 	// This asks the CORS source of the security chain itself which
-	// configuration covers the PUT. There is no CorsConfigurationSource bean:
-	// the source lives in the chain's CorsFilter only.
+	// configuration covers the PUT.
 	@Test
 	void adminCorsRuleCoversTheSelectionPath() {
-		CorsConfigurationSource source = corsSourceOfTheSecurityChain();
+		CorsConfigurationSource source = corsSourceOf(filterChainProxy);
 
 		CorsConfiguration projects = source.getCorsConfiguration(parsedRequest("GET", "/api/projects"));
 		assertNotNull(projects, "witness: /api/projects must have a CORS configuration");
@@ -198,31 +194,6 @@ class AdminRepositoriesCorsTest {
 				() -> "allowed origins on the selection path: " + selection.getAllowedOrigins());
 		assertTrue(selection.getAllowedOriginPatterns() == null || selection.getAllowedOriginPatterns().isEmpty(),
 				() -> "allowed origin patterns on the selection path: " + selection.getAllowedOriginPatterns());
-	}
-
-	/**
-	 * Reads the private field configSource of Spring's CorsFilter, an internal
-	 * detail. If Spring renames it, getField throws and the test ends in an
-	 * error, never in a false green. Rejected alternative: exposing the source
-	 * as a @Bean in SecurityConfig, a change to the security configuration for
-	 * little gain.
-	 */
-	private CorsConfigurationSource corsSourceOfTheSecurityChain() {
-		List<CorsFilter> corsFilters = filterChainProxy.getFilterChains().stream()
-				.flatMap(chain -> chain.getFilters().stream())
-				.filter(CorsFilter.class::isInstance)
-				.map(CorsFilter.class::cast)
-				.toList();
-		assertEquals(1, corsFilters.size(), () -> "CORS filters in the security chain: " + corsFilters.size());
-		Object source = ReflectionTestUtils.getField(corsFilters.get(0), "configSource");
-		assertInstanceOf(CorsConfigurationSource.class, source, "the CorsFilter holds no CORS source");
-		return (CorsConfigurationSource) source;
-	}
-
-	private static MockHttpServletRequest parsedRequest(String method, String path) {
-		MockHttpServletRequest request = new MockHttpServletRequest(method, path);
-		ServletRequestPathUtils.parseAndCache(request);
-		return request;
 	}
 
 	private static Cookie adminCookie() {

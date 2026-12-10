@@ -262,10 +262,24 @@ and `DefaultLogoutDisabledTest#defaultLogoutWithValidCsrfIsDeniedLikeAnUnknownRo
 
 ### CORS, headers, session and logs of the auth routes
 
-- CORS is unchanged: `GET` only, `allowCredentials(false)`. A listed origin
-  cannot send a cross-origin POST to login or logout, and no response allows
-  credentials (`AuthCorsConfigTest#preflightPostFromListedOriginIsRejectedWithoutCredentials`,
-  `AuthCorsConfigTest#getCsrfFromListedOriginNeverAllowsCredentials`).
+- Amended in slice 10b: the auth routes are out of CORS. Slice 9 had left
+  them under the rule of `/api/**`, so a listed origin could read
+  `GET /api/auth/csrf` and got `Access-Control-Allow-Origin` on
+  `GET /api/auth/me`. An empty configuration on `/api/auth/**` now refuses
+  every cross-origin request there with a 403, even from a listed origin, and
+  `/api/auth/csrf` is no longer readable from another origin
+  (`AuthCorsConfigTest#getCsrfFromListedOriginIsRejectedWithoutCookie`,
+  `AuthCorsConfigTest#preflightPostFromListedOriginIsRejectedWithoutCredentials`,
+  `AuthRoutesCorsTest#meFromListedOriginHasNoAllowOrigin`). The change is
+  deliberate: 2 tests that expected the former behaviour of `/api/auth/csrf`
+  were rewritten (`docs/slice10b-requirements.md`).
+- The frontend is not affected: it calls `/api/auth` with a relative URL,
+  through the Vite proxy in dev and preview, so its requests are same-origin
+  and not CORS (`AuthRoutesCorsTest#sameOriginAuthFlowIsServed`,
+  `vite-proxy.spec.ts`).
+- The rest of the API keeps `GET` only and `allowCredentials(false)`: no
+  response allows credentials
+  (`AuthCorsConfigTest#preflightGetProjectsFromListedOriginIsAllowedWithoutCredentials`).
 - Every 204, 400, 401 and 403 of csrf, login, logout and me carries the API
   security headers (`AuthSecurityHeadersTest#authResponseCarriesTheSecurityHeaders`)
   and sets no cookie other than the two `__Host-` cookies, `JSESSIONID`
