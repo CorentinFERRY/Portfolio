@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
+import LogoutButton from '../components/LogoutButton.vue'
 import { me } from '../services/auth'
 
 // The session is checked here, not in a navigation guard, which could only
@@ -48,5 +49,8 @@ onBeforeUnmount(() => {
     <p role="alert">Impossible de vérifier la session pour le moment.</p>
     <button type="button" @click="checkSession">Réessayer</button>
   </template>
-  <h1 v-else>Administration</h1>
+  <template v-else>
+    <h1>Administration</h1>
+    <LogoutButton @logged-out="openLogin" />
+  </template>
 </template>
