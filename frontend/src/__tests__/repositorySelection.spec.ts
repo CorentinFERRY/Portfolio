@@ -106,6 +106,44 @@ describe('request', () => {
   })
 })
 
+describe('csrf fetch of several changes', () => {
+  it('sends two simultaneous changes after a single csrf fetch', async () => {
+    await Promise.all([change('PUT', 1), change('DELETE', 2)])
+
+    expect(summary()).toEqual([CSRF, selectionOf('PUT', 1), selectionOf('DELETE', 2)])
+  })
+
+  it('rejects both changes when the shared fetch fails, then fetches again', async () => {
+    csrfReply = { status: 500, body: { error: SENTINEL } }
+
+    const errors = await Promise.all([caught(change('PUT', 1)), caught(change('DELETE', 2))])
+
+    expect(summary(), 'requests of the two failed changes').toEqual([CSRF])
+    // Together, so that neither check can hide the other.
+    expect(
+      errors.map((error) => (error as Error).constructor),
+      'errors of the PUT and of the DELETE',
+    ).toEqual([service.AdminUnavailableError, service.AdminUnavailableError])
+
+    csrfReply = { status: 204 }
+    // Settled, not awaited: a failure must not hide the check of the requests.
+    await Promise.allSettled([change('PUT', 3)])
+
+    expect(summary(), 'requests once a new change is made').toEqual([
+      CSRF,
+      CSRF,
+      selectionOf('PUT', 3),
+    ])
+  })
+
+  it('fetches again for a later change', async () => {
+    await change('PUT', 1)
+    await Promise.allSettled([change('DELETE', 2)])
+
+    expect(summary()).toEqual([CSRF, selectionOf('PUT', 1), CSRF, selectionOf('DELETE', 2)])
+  })
+})
+
 // Each test also checks that the change was sent once: no automatic retry.
 describe('refused change', () => {
   it.each(METHODS)('rejects a 401 on %s with SessionExpiredError', async (method) => {

@@ -152,6 +152,19 @@ function changeErrorOf(error: unknown): Error {
   return new UnknownOutcomeError()
 }
 
+let pendingCsrf: Promise<void> | undefined
+
+// Without a CSRF cookie, two fetches at once would get two tokens, and the
+// second could replace the cookie while a change leaves with the first one in
+// its header: a 403. Forgotten once settled, success or failure, so that a
+// later change asks again.
+function fetchSharedCsrf(): Promise<void> {
+  pendingCsrf ??= fetchCsrf().finally(() => {
+    pendingCsrf = undefined
+  })
+  return pendingCsrf
+}
+
 /**
  * The CSRF token is fetched first, as for a login: without it, an expired
  * session would answer 403 instead of 401. Nothing is sent again after a
@@ -162,7 +175,7 @@ async function changeSelection(method: 'put' | 'delete', id: number): Promise<vo
     throw new AdminUnavailableError()
   }
   try {
-    await fetchCsrf()
+    await fetchSharedCsrf()
   } catch {
     throw new AdminUnavailableError()
   }
