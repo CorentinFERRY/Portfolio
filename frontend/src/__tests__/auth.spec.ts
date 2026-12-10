@@ -7,6 +7,7 @@ import {
   login,
   logout,
   me,
+  TooManyAttemptsError,
 } from '../services/auth'
 import { installFakeXhr, type FakeXhr, type Handler, type RecordedRequest, type Reply } from './fakeXhr'
 
@@ -188,6 +189,31 @@ describe('login', () => {
     const error = await caught(login(credentials))
 
     expect(error).toBeInstanceOf(InvalidCredentialsError)
+    expectNoServerDetail(error, credentials.username, credentials.password)
+  })
+
+  it('rejects a 429 with TooManyAttemptsError and keeps the token', async () => {
+    handler = failing('POST', '/api/auth/login', {
+      status: 429,
+      body: { error: 'too_many_attempts' },
+    })
+
+    const error = await caught(login(credentials))
+
+    expect((error as Error).name).toBe('TooManyAttemptsError')
+    expect(error).toBeInstanceOf(TooManyAttemptsError)
+    expect(summary()).toEqual(['GET /api/auth/csrf', 'POST /api/auth/login'])
+  })
+
+  it('keeps no server detail and no credential in TooManyAttemptsError', async () => {
+    handler = failing('POST', '/api/auth/login', {
+      status: 429,
+      body: { error: SENTINEL, message: SENTINEL },
+    })
+
+    const error = await caught(login(credentials))
+
+    expect((error as Error).name).toBe('TooManyAttemptsError')
     expectNoServerDetail(error, credentials.username, credentials.password)
   })
 

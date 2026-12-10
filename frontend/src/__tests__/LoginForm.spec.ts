@@ -2,7 +2,12 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import LoginForm from '../components/LoginForm.vue'
-import { AuthUnavailableError, InvalidCredentialsError, login } from '../services/auth'
+import {
+  AuthUnavailableError,
+  InvalidCredentialsError,
+  login,
+  TooManyAttemptsError,
+} from '../services/auth'
 import { installFakeXhr, type FakeXhr, type RecordedRequest, type Reply } from './fakeXhr'
 
 // The form only knows the typed errors of the service: the service is the only
@@ -16,6 +21,7 @@ const loginMock = vi.mocked(login)
 
 const INVALID_CREDENTIALS_TEXT = 'Identifiants incorrects'
 const GENERIC_ERROR_TEXT = 'Une erreur est survenue, réessayez'
+const TOO_MANY_ATTEMPTS_TEXT = 'Trop de tentatives de connexion, réessayez plus tard'
 const SENTINEL = 'SECRET_SERVER_DETAIL'
 const USERNAME = 'typed-admin-name'
 const PASSWORD = 'typed-admin-password'
@@ -157,6 +163,16 @@ describe('LoginForm', () => {
     expect(alertText(wrapper)).toBe(GENERIC_ERROR_TEXT)
   })
 
+  it('shows the dedicated message on TooManyAttemptsError', async () => {
+    loginMock.mockRejectedValue(new TooManyAttemptsError())
+    const wrapper = mount(LoginForm)
+
+    await fillAndSubmit(wrapper)
+
+    expect(alertText(wrapper)).toBe(TOO_MANY_ATTEMPTS_TEXT)
+    expect(wrapper.emitted('authenticated')).toBeUndefined()
+  })
+
   it('shows the distinct generic message, never the error text, on an unexpected error', async () => {
     loginMock.mockRejectedValue(new Error(SENTINEL))
     const wrapper = mount(LoginForm)
@@ -170,6 +186,7 @@ describe('LoginForm', () => {
   it.each([
     ['InvalidCredentialsError', () => new InvalidCredentialsError()],
     ['AuthUnavailableError', () => new AuthUnavailableError()],
+    ['TooManyAttemptsError', () => new TooManyAttemptsError()],
   ])('enables the button again after %s', async (_label, error) => {
     loginMock.mockRejectedValue(error())
     const wrapper = mount(LoginForm)
@@ -259,6 +276,17 @@ describe('LoginForm with the real auth service', () => {
 
     expect(wrapper.html()).not.toContain(SENTINEL)
     expect(loginReplies).toHaveLength(0)
+  })
+
+  it('shows the blocked message, never the server text, on a 429', async () => {
+    loginReplies = [{ status: 429, body: { error: SENTINEL, message: SENTINEL } }]
+    const wrapper = mount(LoginForm)
+
+    await fillAndSubmit(wrapper)
+    await vi.waitFor(() => expect(wrapper.find('[role="alert"]').exists()).toBe(true))
+
+    expect(alertText(wrapper)).toBe(TOO_MANY_ATTEMPTS_TEXT)
+    expect(wrapper.html()).not.toContain(SENTINEL)
   })
 
   it('enables the button again when the backend never answers', async () => {

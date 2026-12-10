@@ -24,6 +24,18 @@ export class InvalidCredentialsError extends Error {
   }
 }
 
+/**
+ * The backend blocks every login for now (429). Retry-After is not kept: it
+ * holds the fixed length of the window, not the time left (ADR 0013), so a
+ * delay shown from it would be wrong.
+ */
+export class TooManyAttemptsError extends Error {
+  constructor() {
+    super('Too many login attempts')
+    this.name = 'TooManyAttemptsError'
+  }
+}
+
 /** Any other failure: CSRF refusal, server error, network error, timeout, bad body. */
 export class AuthUnavailableError extends Error {
   constructor() {
@@ -72,8 +84,8 @@ async function refreshCsrfAfterRotation(): Promise<void> {
 }
 
 /**
- * Signs the admin in. A failed login (401) leaves the CSRF token valid, so
- * no new token is fetched after it.
+ * Signs the admin in. A refused login (401 or 429) leaves the CSRF token
+ * valid, so no new token is fetched after it.
  */
 export async function login(credentials: Credentials): Promise<void> {
   await fetchCsrf()
@@ -83,8 +95,12 @@ export async function login(credentials: Credentials): Promise<void> {
       password: credentials.password,
     })
   } catch (error) {
-    if (statusOf(error) === 401) {
+    const status = statusOf(error)
+    if (status === 401) {
       throw new InvalidCredentialsError()
+    }
+    if (status === 429) {
+      throw new TooManyAttemptsError()
     }
     throw new AuthUnavailableError()
   }
