@@ -455,8 +455,8 @@ Limits of the frontend:
 
 - `LIMITE`: a login given up by the browser may still have been processed,
   and counted as an attempt, by the backend (`DEDUIT`).
-- `LIMITE`: `LoginForm.vue` is not mounted anywhere until the router is
-  added; it is tested as a component only.
+- Closed in slice 11: `LoginForm.vue`, formerly not mounted anywhere, is shown
+  at `/admin/login`, see `0015-frontend-router.md`.
 - Closed in slice 11: the missing timeouts, see above.
 - Closed in slice 11: the fake `XMLHttpRequest`, formerly duplicated in
   `auth.spec.ts` and `LoginForm.spec.ts`, is shared in `fakeXhr.ts`. It reads
