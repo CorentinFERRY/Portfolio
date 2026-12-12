@@ -1,6 +1,19 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
+import { installFakeXhr, type FakeXhr } from './fakeXhr'
 import { mountAppAt } from './mountApp'
+
+// No request is expected here: one sent by mistake stays silent and fails the
+// teardown with its method and url, instead of trying the network.
+let fakeXhr: FakeXhr
+
+beforeEach(() => {
+  fakeXhr = installFakeXhr(() => () => 'silent')
+})
+
+afterEach(() => {
+  fakeXhr.uninstall()
+})
 
 // ProjectList is stubbed so mounting App never triggers a projects request.
 async function mountApp() {

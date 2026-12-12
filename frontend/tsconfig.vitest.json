@@ -8,8 +8,9 @@
 
   "compilerOptions": {
     // Vitest runs in a different environment than the application code.
-    // Adjust lib and types accordingly.
-    "lib": [],
+    // Adjust lib and types accordingly. The ES and DOM libraries come from the
+    // types below; ES2021.Promise adds AggregateError, part of ES2022 in the app.
+    "lib": ["ES2021.Promise"],
     "types": ["node", "jsdom"],
 
     // `vue-tsc --build` produces a .tsbuildinfo file for incremental type-checking.
