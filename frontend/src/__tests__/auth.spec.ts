@@ -10,12 +10,12 @@ import {
   TooManyAttemptsError,
 } from '../services/auth'
 import { installFakeXhr, type FakeXhr, type Handler, type RecordedRequest, type Reply } from './fakeXhr'
+import { caught, expectNothingKept, SENTINEL, track } from './serviceErrors'
 
 // The real axios runs against a fake XMLHttpRequest: axios adds the
 // X-XSRF-TOKEN header inside its xhr adapter, so mocking axios itself would
 // prove nothing about that header.
 
-const SENTINEL = 'SECRET_SERVER_DETAIL'
 const CSRF_COOKIE = '__Host-XSRF-TOKEN'
 
 let fakeXhr: FakeXhr
@@ -61,48 +61,6 @@ function summary(): string[] {
   return requests.map((request) => `${request.method} ${request.url}`)
 }
 
-async function caught(promise: Promise<unknown>): Promise<unknown> {
-  return promise.then(
-    () => {
-      throw new Error('expected a rejection')
-    },
-    (error: unknown) => error,
-  )
-}
-
-interface Outcome {
-  state: 'pending' | 'resolved' | 'rejected'
-  error?: unknown
-}
-
-// Awaiting a promise that never settles would only end with the test timeout.
-function track(promise: Promise<unknown>): Outcome {
-  const outcome: Outcome = { state: 'pending' }
-  promise.then(
-    () => {
-      outcome.state = 'resolved'
-    },
-    (error: unknown) => {
-      outcome.state = 'rejected'
-      outcome.error = error
-    },
-  )
-  return outcome
-}
-
-function expectNoServerDetail(error: unknown, ...secrets: string[]): void {
-  const typed = error as Error & { cause?: unknown }
-
-  expect(typed).not.toHaveProperty('response')
-  expect(typed).not.toHaveProperty('config')
-  expect(typed.cause).toBeUndefined()
-  for (const secret of [SENTINEL, ...secrets]) {
-    expect(typed.message).not.toContain(secret)
-    expect(JSON.stringify(typed)).not.toContain(secret)
-    expect(String(typed)).not.toContain(secret)
-  }
-}
-
 const serverFailures: ReadonlyArray<readonly [string, Reply]> = [
   ['403', { status: 403, body: { status: 403, error: 'Forbidden', path: SENTINEL } }],
   ['500', { status: 500, body: { error: SENTINEL } }],
@@ -139,7 +97,7 @@ describe('fetchCsrf', () => {
     const error = await caught(fetchCsrf())
 
     expect(error).toBeInstanceOf(AuthUnavailableError)
-    expectNoServerDetail(error)
+    expectNothingKept(error)
   })
 })
 
@@ -189,7 +147,7 @@ describe('login', () => {
     const error = await caught(login(credentials))
 
     expect(error).toBeInstanceOf(InvalidCredentialsError)
-    expectNoServerDetail(error, credentials.username, credentials.password)
+    expectNothingKept(error, credentials.username, credentials.password)
   })
 
   it('rejects a 429 with TooManyAttemptsError and keeps the token', async () => {
@@ -214,7 +172,7 @@ describe('login', () => {
     const error = await caught(login(credentials))
 
     expect((error as Error).name).toBe('TooManyAttemptsError')
-    expectNoServerDetail(error, credentials.username, credentials.password)
+    expectNothingKept(error, credentials.username, credentials.password)
   })
 
   it.each([
@@ -227,7 +185,7 @@ describe('login', () => {
 
     expect(error).toBeInstanceOf(AuthUnavailableError)
     expect(error).not.toBeInstanceOf(InvalidCredentialsError)
-    expectNoServerDetail(error, credentials.username, credentials.password)
+    expectNothingKept(error, credentials.username, credentials.password)
   })
 
   it('does not post the credentials when the first csrf fetch fails', async () => {
@@ -276,7 +234,7 @@ describe('logout', () => {
     const error = await caught(logout())
 
     expect(error).toBeInstanceOf(AuthUnavailableError)
-    expectNoServerDetail(error)
+    expectNothingKept(error)
   })
 
   it('resolves when the logout succeeds but the next csrf fetch fails', async () => {
@@ -318,7 +276,7 @@ describe('me', () => {
     const error = await caught(me())
 
     expect(error).toBeInstanceOf(AuthUnavailableError)
-    expectNoServerDetail(error)
+    expectNothingKept(error)
   })
 
   it.each([
@@ -333,7 +291,7 @@ describe('me', () => {
     const error = await caught(me())
 
     expect(error).toBeInstanceOf(AuthUnavailableError)
-    expectNoServerDetail(error)
+    expectNothingKept(error)
   })
 })
 
@@ -359,7 +317,7 @@ describe('timeout', () => {
     await vi.advanceTimersByTimeAsync(1)
     expect(outcome.state, 'after 10 000 ms').toBe('rejected')
     expect(outcome.error).toBeInstanceOf(AuthUnavailableError)
-    expectNoServerDetail(outcome.error, credentials.username, credentials.password)
+    expectNothingKept(outcome.error, credentials.username, credentials.password)
   })
 
   it('resolves when the login succeeds but the next csrf fetch never answers', async () => {
