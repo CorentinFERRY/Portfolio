@@ -11,9 +11,9 @@ tracked document refers to an untracked file.
 
 The Mutation column lists only mutations that were observed red. Each one was
 made after the commits it targets, on a clean tree, as a single change to one
-file, except MF18, MF33, MF46 and MF122, double mutations across two files,
-announced as such. In group 1 only the named files were run, with
-`npm test -- <files>`; in groups 2 and 3 the whole suite was run, with
+file, except MF18, MF33, MF46, MF122, MF208 and MF209, double mutations
+across two files, announced as such. In group 1 only the named files were run,
+with `npm test -- <files>`; in groups 2 to 4 the whole suite was run, with
 `npm test`, except for MF20. The cause was read in the Vitest output, then the
 mutated files were restored with `git restore --worktree` and `git diff` was
 empty again. `DEDUIT` has the meaning given in ADR 0010.
@@ -381,3 +381,221 @@ a change, and the witness catches it.
   the cookie by axios is tested, see ADR 0016.
 - `LIMITE` (R50): the tests prove that a single csrf fetch is sent, not that
   no race is possible on a real network, see ADR 0016.
+
+## Group 4: projects tab
+
+Decisions are in `docs/decisions/0017-admin-projects-tab.md`.
+
+### Counts
+
+| File | Tests |
+| --- | --- |
+| `AdminRepositoryList.spec.ts` (added) | 17 |
+| `repositoryToggle.spec.ts` (added) | 25 |
+| `adminProjects.spec.ts` (added) | 16 |
+| `AdminView.spec.ts` | 16 (1 added; setup changed, assertions unchanged) |
+| `LoginView.spec.ts` | 13 (1 added; setup changed, assertions unchanged) |
+| `logout.spec.ts` | 7 (setup changed, assertions unchanged) |
+
+Whole frontend suite (`npm test`): `Test Files  22 passed (22)`,
+`Tests  276 passed (276)`. The delta is 60 tests over the 216 of group 3.
+
+`AdminRepositoryList.spec.ts` and `repositoryToggle.spec.ts` mount the list
+alone, with the admin service mocked. `adminProjects.spec.ts` runs the real
+application, router, services and axios against the shared fake
+`XMLHttpRequest`. In `AdminView.spec.ts`, `LoginView.spec.ts` and
+`logout.spec.ts`, the list is replaced by a stub, as `ProjectList` already
+was: their fake backends answer 204 to any other request, so a real list
+would add a request and an error to what they read.
+
+Labels used below, in the order of each file:
+
+| Label | File | Tests |
+| --- | --- | --- |
+| T1, T2 | `AdminRepositoryList.spec.ts` | "announces the loading, and nothing else, before the answer", "replaces the loading text with the list, after a single request" |
+| T3 to T9 | `AdminRepositoryList.spec.ts` | "keeps the order of the backend, each box named by its label", "checks only the boxes of the selected repositories", "shows the description, the language and the date of a repository", "leaves out the null fields, without an empty element", "says what a checked box means", "announces an empty list", "shows the texts of GitHub as they are, without creating their elements" |
+| T10, T11 | `AdminRepositoryList.spec.ts` | "shows a fixed message, never the error text, on ..." (the error of the service, an unexpected error) |
+| T12 to T16 | `AdminRepositoryList.spec.ts` | "shows the list when a reload succeeds after an error", "shows the error instead of the old list when a reload fails", "shows only the loading text during a reload, then the new list", "ignores the reload button while the first request is pending", "sends one request when clicked twice before the next render" |
+| B1 to B6 | `repositoryToggle.spec.ts` | "selects an unchecked repository, by its id", "deselects a checked repository, by its id", "moves the box of an unchecked / a checked repository only after the answer", "makes the opposite change on the next click", "changes its own row without reading the list again" |
+| B7 to B11 | `repositoryToggle.spec.ts` | "announces the change in its row, only while it is pending", "marks the box aria-disabled, never disabled, while it is pending", "ignores a second click while the change is pending", "sends one change when clicked twice before the next render", "keeps the focus on the box during and after the change" |
+| B12 | `repositoryToggle.spec.ts` | "lets two rows change at once, each with its own state" |
+| C1 to C6 | `repositoryToggle.spec.ts` | "shows its message, leaves the box and frees the row on ..." (a 403, a repository not found, a change not applied, an unknown outcome, an unexpected error, an unknown outcome of a deselection) |
+| C7 | `repositoryToggle.spec.ts` | "clears the message of its own row only, as soon as a new attempt starts" |
+| C8 to C11 | `repositoryToggle.spec.ts` | "ignores the reload button while a change is pending", "ignores the reload button until the last change is over", "ignores a box clicked before the reload is rendered", "clears the messages of the rows with a reload" |
+| C12 | `repositoryToggle.spec.ts` | "emits sessionExpired, without any message, on a 401 of a change" |
+| C13 | `AdminRepositoryList.spec.ts` | "emits sessionExpired, without any error, on a 401 of the list only" |
+| C14 | `repositoryToggle.spec.ts` | "describes each box with its own error message" |
+| D1, D2 | `adminProjects.spec.ts` | "asks for the list only after the 200 of the session check", "does not ask for the list when the session check fails" |
+| D3 | `adminProjects.spec.ts` | "publishes, then unpublishes a repository" |
+| D4 to D7 | `adminProjects.spec.ts` | "leads to the login page on a 401 of the list / of a change, and back leads home", "does not move the visitor who left before a 401 of the list / of a change" |
+| D8, D9 | `adminProjects.spec.ts` | "names the navigation and marks the current page", "shows the list in the projects section" |
+| D10 to D16 | `adminProjects.spec.ts` | "shows no server text when the list gets ..." (a 500, an invalid 200), "shows no server text when a change gets ..." (a 403, a repository not found, a 503, a 500, a csrf 500) |
+
+### Requirements and observed mutations
+
+"Change" means the `PUT` or the `DELETE` of a selection, "the list" the
+component `AdminRepositoryList.vue`, and "the row" `AdminRepositoryRow.vue`.
+
+| # | Requirement | Test | Mutation observed red | State |
+| --- | --- | --- | --- | --- |
+| R51 | "Vérification de la session…" is announced with `role="status"`, on `/admin` and on `/admin/login` | "announces the session check as a status", in `AdminView.spec.ts` and in `LoginView.spec.ts` | MF123, MF125: `Unable to get [role="status"]`; MF124, MF126: `expected 'Chargement…' to be 'Vérification de la session…'` | Proven |
+| R52 | The loading is announced as a status, alone, then replaced by the list, after a single request | T1, T2 | MF127: `requests: 0`; MF128: `statuses: []`; MF129: the loading text still shown; MF149: `reload button: expected undefined` | Proven |
+| R53 | The rows keep the order of the backend, each box is named by its label and checked when the repository is selected, the null fields are left out without an empty element, and a sentence says what a checked box means | T3 to T7 | MF130: `alpha` first; MF131: empty labels; MF132: `alpha` unchecked; MF133: no row found; MF134 to MF136: `''` instead of `null`; MF137: `datetime: undefined`; MF138: the sentence missing; MF154: labels `'middle \| alpha \| zeta'`, `''`, `''` | Proven |
+| R54 | An empty list is announced as a status | T8 | MF139: `statuses: []`; MF129: the loading text still shown | Proven |
+| R55 | A failed load shows a fixed message as an alert, never the error text; "Recharger la liste" is always shown, `aria-disabled` and without effect while a load is pending; a reload shows the loading text alone, then the new list or the error, never the old list | T10 to T16 | MF140: the error text shown; MF141: `alerts: []`; MF142: a single request; MF143: the old list back after a failed reload; MF144, MF216: the old list kept during the reload; MF145: the old list back after a reload; MF146: `requests: 2`; MF147: `disabled` on the button; MF148: `requests: 1` after a success; MF149: the button missing | Proven, with the deviation MF144 |
+| R56 | The texts of GitHub are rendered escaped: no element is created from them | T9; `no-v-html.spec.ts` | MF150 to MF152: an `img`, a `script` or an `svg` element created, and `no-v-html.spec.ts` red; MF153: the name rendered as `''` | Proven |
+| R57 | A click sends the right change for the right id; the box does not move before the 204, then changes locally, without reading the list again | B1 to B6, D3 | MF155: the box unchanged after the answer; MF156: one read of the list too many; MF165: the box changed after a `DELETE` only; MF167: `select` and `deselect` swapped; MF168: `id + 1` sent; MF215: `select` for both, D3 `after the second click` | Proven |
+| R58 | While a change is pending, its row says "Enregistrement…" and its box is `aria-disabled`, never `disabled`; a second click is ignored, and the box keeps the focus | B7 to B11 | MF157: the row stays busy; MF158: `disabled: true`; MF159: `checked: true`; MF160: two changes sent; MF161, MF162: the focus lost during or after the change; MF163: `focus before the change`; MF166: one state for the whole list | Proven, with the limit R58 |
+| R59 | Two rows change at once, each with its own state | B12 | MF164: `once alpha has answered`; MF165: the third assertion; MF166: `both pending` | Proven |
+| R60 | A failed change shows a fixed message per error type in its row, as an alert linked to the box by `aria-describedby`, and an unknown error as an unknown outcome; the box is left unchanged and the row freed for a new attempt | C1 to C6, C14 | MF169: the error text found; MF170: an unknown outcome shown as not saved; MF171 to MF173: the message of one type missing; MF174: the box changed after a failure; MF175: the row stays busy; MF176: a new attempt ignored; MF193: `role="alert"` missing; MF190, MF192: `aria-describedby` missing or shared; MF217: `without an error: expected [ '', '', '' ] to deeply equal [ null, null, null ]`; MF194, MF195: the precondition `text of the error` | Proven |
+| R61 | A new attempt clears the message of its own row only, as soon as it starts | C7 | MF176: `during the new attempt`; MF177: the message kept during the attempt; MF178: `after both failures`; MF179: `after the new attempt` | Proven |
+| R62 | A reload is ignored while a change is pending, a change is ignored while a load is pending, and a reload clears the messages of the rows | C8 to C11 | MF180: `listRequests: 2`; MF181: the button not `aria-disabled`; MF182: `select: 1`; MF183: the messages kept after the reload; MF156: one read of the list too many; MF164: `one change left` | Proven |
+| R63 | A 401 of the list or of a change emits `sessionExpired`, without any message or error | C12, C13 | MF184, MF186: `sessionExpired: 0`; MF187: `sessionExpired` after another failure; MF188, MF189: the error or the message shown too; MF216: the error still shown during the reload; MF200: `TypeError … reading 'replace'` | Proven |
+| R64 | The list is asked for only after the 200 of `GET /api/auth/me`, never when the session check fails | D1, D2 | MF196: `[LIST, ME]` before the answer; MF197: the list asked for after a failed check; MF207: the login form seen by `pageOf` | Proven |
+| R65 | A 401 of the list or of a change leads to `/admin/login` by `replace`: back leads home | D4, D5 | MF198: the visitor stays on `/admin`; MF199: `/admin` after back, with two tests of R27; MF184, MF186: no event emitted | Proven |
+| R66 | A late 401 does not move the visitor who has left `/admin` | D6, D7 | MF200: `/admin/login` instead of `/` | Proven, with the limit R66 |
+| R67 | `/admin` has a `nav` named "Administration" with a link "Projets" marked as current, and a section titled `h2` "Projets" holding the list; "Se déconnecter" is in neither | D8, D9 | MF201: `name: undefined`; MF202: `aria-current` missing; MF203: the button in the `nav`; MF204: `headings: []`; MF205: the list outside the section; MF206: the button in the section; MF149: `buttons: []`, the reload button missing from the section | Proven |
+| R68 | No server text reaches the page, from the answer to the screen | D10 to D16 | MF208: D12 `not to contain 'SECRET'`; MF209: D10 the same; MF210, MF211: the precondition `server answer`; MF140, MF169: the error text shown instead of the fixed text; MF141, MF193: the alert missing; MF187: the page left for the login | Proven |
+
+### Mutations
+
+Every mutation ran the whole suite of 276 tests. From MF206 on, the suite ran
+with `npm test -- --disableConsoleIntercept`, so that the console of the
+passing tests is printed too; MF123 to MF144 were run again that way to
+rebuild their logs, with the same reds. The edits are in
+`AdminRepositoryList.vue`, unless another file is named. The Red column names
+the red tests by their label; the tests of the other files are named.
+"Pending" counts the secondary errors
+`requests still pending at the end of the test`.
+
+| # | Edit | Red |
+| --- | --- | --- |
+| MF123 | `AdminView.vue`: `role="status"` removed | 1: R51; 1 pending |
+| MF124 | `AdminView.vue`: the text replaced by "Chargement…" | 3: R51, and 2 tests of `AdminView.spec.ts` that read `checking`; 3 pending |
+| MF125 | `LoginView.vue`: `role="status"` removed | 1: R51; 1 pending |
+| MF126 | `LoginView.vue`: the text replaced by "Chargement…" | 3: R51, and 2 tests of `LoginView.spec.ts` that read `checking`; 3 pending |
+| MF127 | Load at mount removed | 55: all of T, B, C and D except T15, D2 and D8 |
+| MF128 | Loading text: `role="status"` removed | 3: T1, T14, C13 |
+| MF129 | Loading text always shown | 7: T2, T8, T10 to T13, C13 |
+| MF130 | Rows sorted by name | 13: T3, T4, B7, B12, C1 to C7, C11, D1 |
+| MF131 | `AdminRepositoryRow.vue`: the name moved out of the `label` | 40: T3 to T6, T9, T14, B1 to B12, C1 to C12, C14, D1, D3, D5, D7, D12 to D16 |
+| MF132 | `AdminRepositoryRow.vue`: `:checked` removed | 14: T4, B3, B4, B6, B12, C1 to C6, C8, D1, D3 |
+| MF133 | `AdminRepositoryRow.vue`: `li` replaced by `div` | 27: T5, T6, B1 to B12, C1 to C12, C14 |
+| MF134 | `AdminRepositoryRow.vue`: `v-if` of the description removed | 1: T6 |
+| MF135 | `AdminRepositoryRow.vue`: `v-if` of the language removed | 1: T6 |
+| MF136 | `AdminRepositoryRow.vue`: `v-if` of the date removed | 1: T6 |
+| MF137 | `AdminRepositoryRow.vue`: `datetime` removed | 1: T5 |
+| MF138 | Sentence on the checked boxes removed | 1: T7 |
+| MF139 | Empty list shown as a list | 1: T8 |
+| MF140 | `error.message` shown instead of the fixed message | 7: T10 to T13, C13, D10, D11 |
+| MF141 | Load error: `role="alert"` removed | 7: T10 to T13, C13, D10, D11 |
+| MF142 | Click of the reload button without effect | 10: T12 to T16, C8 to C11, C13 |
+| MF143 | Failed reload: the old list put back | 1: T13 |
+| MF144 | Reload: `loading` skipped when a list is shown | 1: T14; C13 announced, stayed green (deviation) |
+| MF216 | Reload: `loading` skipped in every case | 2: T14, C13 |
+| MF145 | Successful reload: the old list put back | 1: T14 |
+| MF146 | Guard against two loads removed | 2: T15, T16 |
+| MF147 | `disabled` instead of `aria-disabled` on the button | 2: T15, C8 |
+| MF148 | Guard released after a success only | 2: T12, C13 |
+| MF149 | Button shown on an error only | 14: T1, T2, T8, T12 to T16, C8 to C11, C13, D9 |
+| MF150 | `AdminRepositoryRow.vue`: the name rendered by `v-html` | 2: T9, `no-v-html.spec.ts` |
+| MF151 | `AdminRepositoryRow.vue`: the description rendered by `v-html` | 2: T9, `no-v-html.spec.ts` |
+| MF152 | `AdminRepositoryRow.vue`: the language rendered by `v-html` | 2: T9, `no-v-html.spec.ts` |
+| MF153 | `AdminRepositoryRow.vue`: tags stripped from the name | 1: T9 |
+| MF154 | `AdminRepositoryRow.vue`: the same `id` and `for` for every row | 13: T3 to T6, D1, D3, D5, D7, D12 to D16 |
+| MF155 | Box not changed after a success | 13: B3 to B6, B12, C1 to C6, C8, D3 |
+| MF156 | List read again after a success, result ignored | 4: B6, C8, C9, D3 |
+| MF157 | Row never freed | 16: B5, B7, B8, B12, C1 to C9, C11, C12, D3 |
+| MF158 | `AdminRepositoryRow.vue`: `disabled` added to `aria-disabled` | 1: B8 |
+| MF159 | `AdminRepositoryRow.vue`: click not cancelled while the row is busy | 1: B9 |
+| MF160 | Guard against a second click removed | 2: B9, B10 |
+| MF161 | Row created again when the change starts (`key`) | 1: B11 |
+| MF162 | Row created again after the success (`key`) | 1: B11 |
+| MF163 | `repositoryToggle.spec.ts`: the focus before the change removed | 1: B11 |
+| MF164 | One answer frees every row | 2: B12, C9 |
+| MF165 | Box changed after a `DELETE` only | 11: B3, B5, B6, B12, C1 to C5, C8, D3 |
+| MF166 | One busy state for the whole list | 2: B7, B12 |
+| MF167 | `select` and `deselect` swapped | 28: B1 to B4, B7 to B12, C1 to C8, C11, C12, C14, D3, D5, D7, D12 to D15; 1 pending |
+| MF168 | Wrong id sent (`id + 1`) | 16: B1, B2, B5, C1 to C6, D3, D5, D7, D12 to D15; 1 pending |
+| MF169 | `error.message` shown instead of the fixed message of a change | 14: C1 to C7, C11, C14, D12 to D16 |
+| MF170 | Default message: "not saved" instead of "unknown outcome" | 6: C4, C5, C6, C11, C14, D15 |
+| MF171 | Case of `RequestForbiddenError` removed | 3: C1, C7, D12 |
+| MF172 | Case of `RepositoryNotFoundError` removed | 3: C2, C14, D13 |
+| MF173 | Case of `AdminUnavailableError` removed | 4: C3, C7, D14, D16 |
+| MF174 | Box changed after a failure too | 7: C1 to C6, C12 |
+| MF175 | Row freed after a success only | 9: C1 to C7, C11, C12 |
+| MF176 | Click ignored on a row with a message | 7: C1 to C7 |
+| MF177 | Message kept during a new attempt | 1: C7 |
+| MF178 | A new attempt clears every message | 2: C7, C14 |
+| MF179 | A success clears every message | 1: C7 |
+| MF180 | Reload allowed during a change | 2: C8, C9 |
+| MF181 | Button not `aria-disabled` during a change | 1: C8 |
+| MF182 | Change allowed during a load | 1: C10 |
+| MF183 | Messages kept after a reload | 1: C11 |
+| MF184 | Change: 401 case removed | 2: C12, D5 |
+| MF185 | Change: `sessionExpired` emitted on every failure | 11: C1 to C6, D12 to D16 |
+| MF186 | List: 401 case removed | 2: C13, D4 |
+| MF187 | List: `sessionExpired` emitted on every failure | 3: C13, D10, D11 |
+| MF188 | List: 401 emitted, and the error shown too | 1: C13 |
+| MF189 | Change: 401 emitted, and the message shown too | 1: C12 |
+| MF190 | `AdminRepositoryRow.vue`: `aria-describedby` removed | 1: C14 |
+| MF191 | `AdminRepositoryRow.vue`: `aria-describedby` without the condition | 1: C14, by `Unable to get [id="repository-20-message"]` |
+| MF192 | `AdminRepositoryRow.vue`: the same message `id` for every row | 1: C14 |
+| MF193 | `AdminRepositoryRow.vue`: `role="alert"` of the message removed | 13: C1 to C7, C11, D12 to D16 |
+| MF194 | `repositoryToggle.spec.ts`: the fragment of C1 replaced by a word absent from the error | 1: C1 |
+| MF195 | `repositoryToggle.spec.ts`: the same for the precondition of C6 | 1: C6 |
+| MF196 | `AdminView.vue`: list mounted during the session check | 7: D1 to D7; 3 pending |
+| MF197 | `AdminView.vue`: list mounted when the session check fails | 1: D2 |
+| MF198 | `AdminView.vue`: `session-expired` ignored | 2: D4, D5 |
+| MF199 | `AdminView.vue`: `push` instead of `replace` | 4: D4, D5, "is not left in the history by a 401" (`AdminView.spec.ts`), "does not leave /admin in the history" (`logout.spec.ts`) |
+| MF200 | The list calls the router instead of emitting | 4: C12, C13, D6, D7; 2 unhandled errors |
+| MF201 | `AdminView.vue`: `aria-label` of the `nav` removed | 1: D8 |
+| MF202 | `AdminView.vue`: `a href` instead of `RouterLink` | 1: D8 |
+| MF203 | `AdminView.vue`: "Se déconnecter" in the `nav` | 1: D8 |
+| MF204 | `AdminView.vue`: `h3` instead of `h2` | 1: D9 |
+| MF205 | `AdminView.vue`: the list outside the section | 1: D9 |
+| MF206 | `AdminView.vue`: "Se déconnecter" in the section | 1: D9 |
+| MF207 | A `form` around the content of the list | 1: D1 |
+| MF208a | MF169 alone | 14: the reds of MF169, D12 by the alerts only |
+| MF208b | `adminRepositories.ts`: body of a 403 in the message (MF97) | 2: R49 (2) |
+| MF208 | Double mutation: MF208a and MF208b together | 16: the 14 of MF208a, the 2 of MF208b; D12 by the server text |
+| MF209a | MF140 alone | 7: the reds of MF140, D10 by the alerts only |
+| MF209b | `adminRepositories.ts`: body of a failed list in the message (MF74) | 4: R38 (4) |
+| MF209 | Double mutation: MF209a and MF209b together | 11: the 7 of MF209a, the 4 of MF209b; D10 by the server text |
+| MF210 | `adminProjects.spec.ts`: server text removed from the answer of D10 | 1: D10 |
+| MF211 | `adminProjects.spec.ts`: server text removed from the answer of D12 | 1: D12 |
+| MF212 | `AdminView.spec.ts`: stub of the list removed | 2: "opens on a 200, after a single call", "opens when a retry gets a 200" |
+| MF213 | `LoginView.spec.ts`: stub of the list removed | 1: "leads to /admin after a login, where the session is checked again" |
+| MF214 | `logout.spec.ts`: stub of the list removed | 6: the tests that open `/admin` signed in; 1 pending |
+| MF215 | `select` called to uncheck too | 6: B2, B4, B5, B12, C6, D3 |
+| MF217 | `AdminRepositoryRow.vue`: each box described by its own `id` | 1: C14 |
+
+Every mutation was killed as announced, except MF144. Its announcement was
+written for the unconditional form, played later as MF216: C13 reloads after
+an error, not after a list, so the conditional form does not reach it. MF144
+is kept as played, and MF216 covers the announced case.
+
+MF212 to MF214 prove that the stubs are needed: without them, the tests of
+group 2 see the request of the list and its error.
+
+### Notes and limits
+
+- Crossing: each of the 95 assertions added by group 4 was seen red at its
+  own line, under at least one mutation, preconditions included. A red counts
+  only as an `AssertionError` whose first frame in `src/__tests__/` is a line
+  of the assertion; an error raised while its argument is computed does not
+  count. The first assertion of C14 failed only that way under MF191, hence
+  MF217.
+- No assertion of group 4 looks for a server text in an error raised without
+  an answer: the limit R38 and R49 of group 3 does not apply here.
+- `LIMITE` (R58): jsdom does not turn a key into a click and does not remove
+  the focus from a disabled element. The space key on a box and the focus
+  during a change are to be checked in a real browser, in group 5.
+- `LIMITE` (R66): Vue ignores the events of an unmounted component, so no
+  mutation of the emitting code can show D6 and D7 red. Only MF200, which
+  replaces the event by a call to the router, does.
+- `LIMITE` (R55, R63): after a 401 of the list, the component keeps showing
+  "Chargement des dépôts…"; only the change of page replaces it, see
+  ADR 0017.
+- Existing tests changed: `AdminView.spec.ts`, `LoginView.spec.ts` and
+  `logout.spec.ts` stub the list. Their assertions are unchanged.
