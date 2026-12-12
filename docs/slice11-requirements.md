@@ -12,9 +12,11 @@ tracked document refers to an untracked file.
 The Mutation column lists only mutations that were observed red. Each one was
 made after the commits it targets, on a clean tree, as a single change to one
 file, except MF18, MF33, MF46, MF122, MF208 and MF209, double mutations
-across two files, announced as such. In group 1 only the named files were run,
-with `npm test -- <files>`; in groups 2 to 4 the whole suite was run, with
-`npm test`, except for MF20. The cause was read in the Vitest output, then the
+across two files, announced as such, and MF218b, MF221 and MF222 of group 5,
+one change spread over two files. In group 1 only the named files were run,
+with `npm test -- <files>`; in groups 2 to 5 the whole suite was run, with
+`npm test`, except for MF20 in group 2, replayed on the whole suite in
+group 5. The cause was read in the Vitest output, then the
 mutated files were restored with `git restore --worktree` and `git diff` was
 empty again. `DEDUIT` has the meaning given in ADR 0010.
 
@@ -215,9 +217,10 @@ of `main.spec.ts` and the preconditions of R26 can fail.
 
 - `LIMITE` (R15): the direct load of `/admin` in a real browser is not tested,
   see ADR 0015.
-- `LIMITE` (R16): MF20 was run on its target test only. `App.spec.ts` and
-  `main.spec.ts` do not install the fake `XMLHttpRequest`, so on the whole
-  suite the added call would have tried a real request.
+- Lifted in group 5 (R70): MF20 was run on its target test only, because
+  `App.spec.ts` and `main.spec.ts` did not install the fake `XMLHttpRequest`.
+  Both install it now, and MF20 was replayed on the whole suite without any
+  real request.
 - `LIMITE` (R16): the last assertion of "mounts the project list" in
   `App.spec.ts`, on `<project-list-stub`, was never seen red. Without
   `ProjectList`, the assertion before it fails first (MF55). It mostly checks
@@ -599,3 +602,126 @@ group 2 see the request of the list and its error.
   ADR 0017.
 - Existing tests changed: `AdminView.spec.ts`, `LoginView.spec.ts` and
   `logout.spec.ts` stub the list. Their assertions are unchanged.
+
+## Group 5: closing
+
+Decisions are in `docs/decisions/0018-vue-warning-guard.md`, with notes added
+to ADR 0015, 0016 and 0017.
+
+### Counts
+
+No test was added: the group changes how the suite checks, not what it
+checks.
+
+| File | Change |
+| --- | --- |
+| `vueWarnings.ts` (added) | setup file, loaded by `setupFiles` in `vitest.config.ts` |
+| `App.spec.ts` | fake `XMLHttpRequest` installed; assertions unchanged |
+| `main.spec.ts` | fake `XMLHttpRequest` installed; teardown rebuilt so that both of its checks always run; assertions unchanged |
+| `serviceErrors.ts` | `expectNothingKept(error, ...secrets)`, merged with the check of `auth.spec.ts` |
+| `auth.spec.ts` | its copies of `SENTINEL`, `caught`, `Outcome`, `track` and `expectNoServerDetail` removed; the 8 calls use the shared helper |
+| `tsconfig.vitest.json` | `lib: ["ES2021.Promise"]`, for `AggregateError` |
+
+Whole frontend suite (`npm test`): `Test Files  22 passed (22)`,
+`Tests  276 passed (276)`, the same as group 4. Run with
+`--disableConsoleIntercept`: no Vue warning, no unhandled error, no request
+left pending. `npm run type-check` and `npm run build` pass.
+
+### Requirements and observed mutations
+
+| # | Requirement | Test | Mutation observed red | State |
+| --- | --- | --- | --- | --- |
+| R69 | A test during which Vue warns fails, a passing test included, and so does a test that mounts the application without Vue Test Utils; the failure names the test and gives the text of the warning in its message | `vueWarnings.ts`, seen through `main.spec.ts`, "starts on the path of the url, not on a hash", and `router.spec.ts`, "shows the not found page at %s without redirecting" (2 cases) and "leads home from the not found page" | MF218a: `Vue warnings during the test:` then `[Vue warn]: injection "missing-key" not found.`; MF218b: the same mutation without the guard stays green | Proven, with the limits R69 |
+| R70 | `App.spec.ts` and `main.spec.ts` catch a request sent at startup: their teardown fails with its method and url, and no real request is sent | `App.spec.ts`, "renders the portfolio heading" and "mounts the project list"; `main.spec.ts`, "starts on the path of the url, not on a hash" | MF20: `requests still pending at the end of the test: GET /api/auth/me`, from `main.spec.ts:33` and `App.spec.ts:15`; no network error in the log | Proven, with the limit R70 |
+| R71 | The teardown of `main.spec.ts` reports both of its failures, nodes left by the app and a request left pending, each with its own message, diff and stack | `main.spec.ts`, "starts on the path of the url, not on a hash" | Probe (temporary edit of the test, not numbered): `nodes left by the app: expected <span></span> to have a length of +0 but got 1` and `requests still pending at the end of the test: GET /probe`, as two errors | Proven |
+| R72 | Every error of the auth and admin services keeps nothing of the answer nor of the request: no `response`, no `config`, no `cause`, neither the witness nor the credentials sent in its message, its JSON or its string, and no property but `name`; one helper checks it for the three specs | `auth.spec.ts` (8 calls), `adminRepositories.spec.ts` (4 calls), `repositorySelection.spec.ts` (8 calls), through `expectNothingKept` | MF221: `to not have property "response"`; MF222: `"config"`; MF11, MF113 to MF116: `cause` kept; MF219: `not to contain 'SECRET_USERNAME'` (message); MF18a: `not to contain 'SECRET_SERVER_DETAIL'` (JSON); MF223: `not to contain 'SECRET_USERNAME'` (string); MF102, MF117 to MF121, MF220: `expected [ 'name', … ] to deeply equal [ 'name' ]` | Proven, with the limits R72 |
+
+Strengthened checks, approved: `auth.spec.ts` now checks that `name` is the
+only property, on its 8 calls (28 tests); `adminRepositories.spec.ts` and
+`repositorySelection.spec.ts` now check `response`, `config`, and the witness
+in the JSON and the string of the error.
+
+### Mutations
+
+Every mutation ran the whole suite of 276 tests, with
+`npm test -- --disableConsoleIntercept`. The Announced column was written
+before the run and is kept as written.
+
+| # | Edit | Announced | Observed |
+| --- | --- | --- | --- |
+| MF218a | `NotFoundView.vue`: `inject('missing-key')` | 4: the 3 not found tests of `router.spec.ts` and the test of `main.spec.ts`, at `vueWarnings.ts`, the warning text in the message | 4, as announced; the 4 identical errors grouped in one block |
+| MF218b | MF218a, and `setupFiles` removed from `vitest.config.ts` | 0, the 4 warnings printed | 0, 4 warnings printed. A first run was not shown before it started and gave an unexplained diff shape; it was replayed with the diff shown first, one line removed, same result |
+| MF20 (replay) | `App.vue`: `me()` called at startup, with `.catch` | 45 red, 3 pending: `App.spec.ts` (2) and `main.spec.ts` (1) by the teardown, R16 in `router.spec.ts`, and 7, 11, 7 and 16 in `AdminView.spec.ts`, `LoginView.spec.ts`, `logout.spec.ts` and `adminProjects.spec.ts` | 46 red, 7 pending, the same on three runs. Deviations explained below |
+| MF219 (before the merge) | `auth.ts`: the username added to the message of `InvalidCredentialsError` | 1, at `auth.spec.ts:100` | 1, as announced |
+| MF220 (before the merge) | `auth.ts`: a property `kept` added to `AuthUnavailableError` | 0: no test read its properties | 0, as announced |
+| MF11 | `auth.ts`: `cause` set on `TooManyAttemptsError` | 1, at `serviceErrors.ts:48` | 1, as announced |
+| MF18a | `auth.ts`: the body of the 429 kept as a property, a rebuilt form | 1, at `:51` | 1, as announced |
+| MF102 | `adminRepositories.ts`: the code of R46 kept as a property | 4, at `:54` | 4, as announced |
+| MF113 to MF116 | `cause` set in `AdminUnavailableError`, `SessionExpiredError`, `RequestForbiddenError`, `RepositoryNotFoundError` | 26, 3, 2, 1, at `:48` | the same |
+| MF117 to MF121 | a property added to the same four classes and to `UnknownOutcomeError` | 26, 3, 2, 1, 12, at `:54` | the same |
+| MF219 | as above, after the merge | 1, at `:50` | 1, as announced |
+| MF220 | as above, after the merge | 26 in `auth.spec.ts`, at `:54` | 26, as announced |
+| MF221 | `response: null` added to `AuthUnavailableError` and `AdminUnavailableError` | 52, in the three specs, at `:46` | 52, as announced |
+| MF222 | the same with `config` | 52, at `:47` | 52, as announced |
+| MF223 | `auth.ts`: the username in a non enumerable `name` of the error of a failed login | 6, at `:52`; `Object.keys` would be `[]`, but line 52 fails first | 6, as announced |
+
+Deviations of MF20, kept as announced:
+
+- 4 more pending errors, and no more red: "silent for 10 s" in
+  `AdminView.spec.ts` and in `LoginView.spec.ts`, D1 and D6. These tests fail
+  before they move the clock, so the requests of `/me` are still in flight at
+  the teardown. The lesson of MF58 was not applied to the announcement.
+- 1 more red: `router.spec.ts`, "shows the not found page at /inconnue", by
+  the teardown. It is stable over three runs, with the same 46 tests each
+  time. A probe that runs only `router.spec.ts` with `-t` shows that
+  "/admin/inconnue" fails the same way when it comes right after R16: the red
+  depends on the place of the test, not on its path.
+- The doubt on `vi.waitFor` in `main.spec.ts` is settled: the startup request
+  was sent before the teardown.
+
+Crossing of `expectNothingKept` (`serviceErrors.ts`), after the merge:
+
+| Line | Check | Seen red by | From |
+| --- | --- | --- | --- |
+| 46 | no `response` | MF221 | the three specs |
+| 47 | no `config` | MF222 | the three specs |
+| 48 | no `cause` | MF11; MF113 to MF116 | `auth.spec.ts`; the two admin specs |
+| 50 | no secret in the message | MF219 | `auth.spec.ts` |
+| 51 | no secret in the JSON | MF18a | `auth.spec.ts` |
+| 52 | no secret in the string | MF223 | `auth.spec.ts` |
+| 54 | `name` the only property | MF102, MF117 to MF121; MF220 | the two admin specs; `auth.spec.ts` |
+
+Each of the three specs was seen red through the merged helper.
+
+### Notes and limits
+
+- `LIMITE` (R69): a spec that replaces `console.warn` during a test would hide
+  its warnings from the guard. No spec does it today (searched in
+  `frontend/src`), see ADR 0018.
+- `LIMITE` (R69): Vitest runs the `afterEach` hooks of a test in one `try`,
+  so when a hook of a spec throws, the check of the warnings of that test
+  does not run. The warning is kept and charged to the next test, or to the
+  `afterAll` of the file.
+- `LIMITE` (R69): the check in `afterAll` and the restoring of `console.warn`
+  were never seen red or tested.
+- `LIMITE` (R70): with real timers, for a request the test does not wait for,
+  a red or a green by the teardown depends on the order of the tests (a race
+  between the answer of the fake, sent by `setTimeout(0)` in `fakeXhr.ts`, and
+  the `setImmediate` of `flushPromises` in `mountApp.ts`). It does not prove a
+  requirement alone. The mechanism, the phase of the event loop each test
+  starts in, is `DEDUIT`.
+- `LIMITE` (R72): MF223 is an artificial form. It shows that the check of the
+  string can fail, not that a likely bug would reach it: `name` is an own
+  enumerable property, so a secret in it is already found in the JSON.
+- `LIMITE` (R72): `name` as the only property is proven by MF220 on
+  `AuthUnavailableError`, not on `InvalidCredentialsError` nor
+  `TooManyAttemptsError`.
+- `LIMITE` (R72): after the merge, the checks of the message and of the JSON
+  were seen red only from `auth.spec.ts`. In the admin specs they stay proven
+  by the mutations of group 3 (MF74 to MF76, MF96 to MF100), not replayed.
+- Next slice: in `router.spec.ts`, assert the requests sent in the tests that
+  end right after `mountAppAt`, instead of relying on the teardown.
+- Existing tests changed: `App.spec.ts` and `main.spec.ts` install the fake;
+  `main.spec.ts` keeps its check of the nodes, now caught so that the fake is
+  always removed; `auth.spec.ts` uses the shared helper. No assertion was
+  weakened.

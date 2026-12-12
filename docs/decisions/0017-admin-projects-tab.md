@@ -118,8 +118,8 @@ error to what they check. No assertion changed.
 - `LIMITE`: with its default console interception, Vitest 4.1.12 does not
   print the console of passing tests, even with `--silent=false` (`OBSERVE`;
   the mechanism is not established). Run with `--disableConsoleIntercept`,
-  the passing suite prints no Vue warning. A check that fails the suite on a
-  Vue warning is to be added when the slice closes, in group 5.
+  the passing suite prints no Vue warning. Closed in group 5: the suite fails
+  on any Vue warning, see `0018-vue-warning-guard.md`.
 
 ## Proofs
 

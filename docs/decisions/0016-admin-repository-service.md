@@ -158,4 +158,6 @@ and the `DELETE` never depends on GitHub
   `SENTINEL`, `caught`, `Outcome` and `track`, and two close checks of what an
   error keeps, `expectNothingKept` and `expectNoServerDetail`. To be merged in
   group 5 of slice 11, keeping both requirements: `name` is the only property
-  allowed, and no credential appears in the error.
+  allowed, and no credential appears in the error. Closed in group 5: one
+  `expectNothingKept(error, ...secrets)` in `serviceErrors.ts` holds the union
+  of both checks, for the three specs (R72).

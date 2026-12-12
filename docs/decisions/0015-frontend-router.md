@@ -97,4 +97,5 @@ with a fixed message, and the button can be used again.
   `index.html` for the paths of the router; this fallback is left to slice 13.
 - `LIMITE`: `App.spec.ts` and `main.spec.ts` do not install the fake
   `XMLHttpRequest`. A request added at startup would be really sent by these
-  tests instead of failing cleanly. To be handled in group 5 of slice 11.
+  tests instead of failing cleanly. Closed in group 5 of slice 11: both
+  install it, and MF20 replayed on the whole suite sent no real request (R70).
