@@ -92,8 +92,9 @@ with a fixed message, and the button can be used again.
   should not be moved.
 - `LIMITE`: `/admin/login` has no `h1`. To be handled in slice 12, with the
   visual identity.
-- `LIMITE`: the direct load of `/admin` in a real browser is to be checked by
-  hand in group 5 of slice 11. In production, the server must return
+- `LIMITE`: the direct load of `/admin` in a real browser was checked by hand
+  in group 5 of slice 11, with `npm run dev`, signed in and signed out. In
+  production, the server must return
   `index.html` for the paths of the router; this fallback is left to slice 13.
 - `LIMITE`: `App.spec.ts` and `main.spec.ts` do not install the fake
   `XMLHttpRequest`. A request added at startup would be really sent by these

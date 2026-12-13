@@ -215,8 +215,9 @@ of `main.spec.ts` and the preconditions of R26 can fail.
 
 ### Notes and limits
 
-- `LIMITE` (R15): the direct load of `/admin` in a real browser is not tested,
-  see ADR 0015.
+- `LIMITE` (R15): the direct load of `/admin` in a real browser is not tested
+  automatically, see ADR 0015. Checked by hand in group 5, signed in and
+  signed out (manual checks 2 to 4).
 - Lifted in group 5 (R70): MF20 was run on its target test only, because
   `App.spec.ts` and `main.spec.ts` did not install the fake `XMLHttpRequest`.
   Both install it now, and MF20 was replayed on the whole suite without any
@@ -593,7 +594,9 @@ group 2 see the request of the list and its error.
   an answer: the limit R38 and R49 of group 3 does not apply here.
 - `LIMITE` (R58): jsdom does not turn a key into a click and does not remove
   the focus from a disabled element. The space key on a box and the focus
-  during a change are to be checked in a real browser, in group 5.
+  during a change were checked by hand in group 5 (manual checks 6 and 9);
+  "Enregistrement…" was not announced, see the limit on the live regions in
+  the manual verification of group 5.
 - `LIMITE` (R66): Vue ignores the events of an unmounted component, so no
   mutation of the emitting code can show D6 and D7 red. Only MF200, which
   replaces the event by a call to the router, does.
@@ -725,3 +728,85 @@ Each of the three specs was seen red through the merged helper.
   `main.spec.ts` keeps its check of the nodes, now caught so that the fake is
   always removed; `auth.spec.ts` uses the shared helper. No assertion was
   weakened.
+
+### Manual verification
+
+Done by the admin on 2026-12-13, in Chrome under Windows with NVDA, against
+the backend and `npm run dev` started by the admin. Speech was read in the
+NVDA speech viewer and on screen; the sound of NVDA was off during checks 1
+to 13, because it kept reading the Network panel of the docked DevTools.
+Requests were blocked with the right-click "Bloquer l'URL de la requête" of
+the Network panel, on the exact url, not by a pattern. The CSRF cookie is
+`__Host-XSRF-TOKEN`.
+
+| # | Check | Result |
+| --- | --- | --- |
+| 1 | Setup: DevTools, Network with "Preserve log" and cache off, cookies cleared | OK |
+| 2 | Direct load of `/admin` signed out: `GET /api/auth/me` 401, then `/admin/login` by `replace`, no request for the list | OK |
+| 3 | Login: `GET /api/auth/csrf`, `POST /api/auth/login` 204, then `/admin`, both cookies set | OK |
+| 4 | Direct load of `/admin` signed in: `/me` 200, then the list; `h1`, `nav` with "Projets" as the current page, `h2` | OK |
+| 5 | With a slow network, "Vérification de la session…" then "Chargement des dépôts…" announced | Not met: only "Vérification de la session…" in the speech viewer, see below |
+| 6 | Space on an unchecked box: one `PUT`, the box checked after the 204 only | OK |
+| 7 | `cookieStore`, `PUT`: `X-XSRF-TOKEN` equal to the `Set-Cookie: __Host-XSRF-TOKEN` of the `GET /api/auth/csrf` just before, then 204 | OK |
+| 8 | The same for the `DELETE` | OK |
+| 9 | Focus on the box during and after a change (live expression `document.activeElement?.id`), a second Space ignored | OK |
+| 10 | Alert of a row: the `PUT` blocked, "Résultat inconnu : …" announced | Not met: shown on screen, not announced when it appears; read only as the description of the box when the box gets the focus back ("CorentinFERRY case à cocher non coché Résultat inconnu…", `aria-describedby`) |
+| 11 | Alert of the list: the list blocked, "Recharger la liste": "Impossible de charger les dépôts pour le moment." announced | Not met: shown on screen, nothing in the speech viewer |
+| 12 | Browser console: no `[Vue warn]` and no error during the whole run, apart from the expected network lines | OK |
+| 13 | No request to GitHub from the browser | OK |
+
+Two further runs with NVDA speaking, the DevTools undocked, and a custom
+throttling profile with a latency of 5 s:
+
+- Run B, Space on a box: the speech viewer reads the page, then the box
+  "non coché", then "non disponible" (`aria-disabled`), then "coché".
+  "Enregistrement…" is not announced (`OBSERVE`).
+- Run A, meant as "Recharger la liste": the page was loaded instead, by a
+  wrong action, and the run was not made again. The speech viewer reads
+  "Portfolio", "Vérification de la session…" and "Alerte visible sur la
+  page !"; the last is no text of the application, and its origin is not
+  established (`OBSERVE`). The run settles nothing for "Chargement des
+  dépôts…".
+
+What the MDN pages of the roles `status` and `alert` say (read on
+2026-12-13): `status` is a polite live region, `alert` an assertive one,
+both atomic. The page of `alert` says to have the element in the markup
+first, that an element added already holding its message "generally does not
+lead to an announcement, as it is not a content change", and that, "as with
+all other live regions", only an update of the content is announced; it also
+says that adding the role sends an alert event to assistive technologies. The
+page of `status` says nothing about it. Here, that alert event was not enough:
+no alert was announced when it appeared.
+
+- `LIMITE` (R51, R52, R54, R58 for the status; R20, R29, R55, R60 and the
+  messages of `LoginForm.vue` for the alerts), `OBSERVE`: in Chrome with
+  NVDA, no live region inserted already holding its text was announced,
+  neither a `role="status"` ("Enregistrement…", "Chargement des dépôts…")
+  nor a `role="alert"` (checks 10 and 11). Only the description linked by
+  `aria-describedby` is read, when the box gets the focus back. Every live
+  region of the application has that form:
+  - `role="status"`, inserted by `v-if`: `AdminView.vue:48` and
+    `LoginView.vue:46` (R51), `AdminRepositoryList.vue:105` (R52) and `:107`
+    (R54), `AdminRepositoryRow.vue:21` (R58);
+  - `role="alert"`, inserted by `v-if`, or with its `template` for
+    `AdminView.vue:50` (R20): `AdminRepositoryList.vue:106` (R55),
+    `AdminRepositoryRow.vue:22` (R60), `LoginForm.vue:71` (R8 and the login
+    messages of slice 9), `LogoutButton.vue:32` (R29);
+  - on the public site, `ProjectList.vue:29` and `:31` (`status`) and `:30`
+    (`alert`), from slice 7.
+
+  "Vérification de la session…" (R51) was heard on a load of the page, which
+  may be the reading of the page rather than the live region (`DEDUIT`); R54
+  and the alerts of the login, of the logout and of the session check were
+  not tried. The tests prove that these elements are shown, with the right
+  role and text, not that they are announced.
+- Planned fix, in slice 12, public site included: every live region always
+  rendered, empty at rest, whose text alone changes; one per row for
+  "Enregistrement…" and for the message of the row, which stays the target of
+  `aria-describedby`. The checks that read these elements would then find an
+  empty region: the `statuses: []` of `AdminRepositoryList.spec.ts` and
+  `repositoryToggle.spec.ts`, the `exists()).toBe(false)` of
+  `ProjectList.spec.ts`, and the checks that count or look for the alerts.
+  Their meaning is to be decided at that time, without weakening them. Jsdom
+  can prove that the same node stays and that its text changes, not that it
+  is announced: the manual check is to be run again.

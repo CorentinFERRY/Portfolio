@@ -141,8 +141,9 @@ and the `DELETE` never depends on GitHub
 - `LIMITE`: when the browser has `cookieStore`, axios 1.21.1 reads the CSRF
   cookie through it, asynchronously, just before sending (`DEDUIT`,
   `lib/adapters/xhr.js`). jsdom does not have it, so the tests only cover the
-  synchronous read of `document.cookie`. To be checked in a real browser in
-  group 5 of slice 11.
+  synchronous read of `document.cookie`. Checked by hand in group 5 of slice
+  11, in Chrome: the `X-XSRF-TOKEN` of a `PUT` and of a `DELETE` equals the
+  `Set-Cookie` of the `GET /api/auth/csrf` just before, then 204.
 - `LIMITE`: the tests of the shared fetch prove that a single
   `GET /api/auth/csrf` is sent, not that no race is possible on a real
   network. The sharing also stops at the page: another tab, or a login or a

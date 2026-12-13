@@ -111,7 +111,24 @@ error to what they check. No assertion changed.
   up to 20 s: the limits of ADR 0016.
 - `LIMITE`: jsdom does not turn a key into a click and does not remove the
   focus from a disabled element. The space key on a box, the focus during a
-  change and the whole tab are to be checked in a real browser, in group 5.
+  change and the whole tab were checked by hand in group 5, in Chrome with
+  NVDA (`docs/slice11-requirements.md`, "Manual verification"): all met,
+  except the announcements below.
+- `LIMITE` (`OBSERVE`): in Chrome with NVDA, no live region inserted
+  already holding its text was announced: neither "Enregistrement…" nor
+  "Chargement des dépôts…" (`role="status"`), nor the error of a row or of
+  the list (`role="alert"`). Only the message of a row is read, as the
+  description linked by `aria-describedby`, when its box gets the focus back.
+  Every live region of the application is inserted that way: in this tab
+  `AdminRepositoryList.vue:105` to `:107` and `AdminRepositoryRow.vue:21`
+  and `:22`; elsewhere `AdminView.vue:48` and `:50`, `LoginView.vue:46`,
+  `LoginForm.vue:71`, `LogoutButton.vue:32` and `ProjectList.vue:29` to
+  `:31`. MDN gives this form as generally not announced, since a live region
+  is announced when its content changes; the alert event that MDN also
+  mentions was not enough here. Planned for slice 12, public site included:
+  every region always rendered, empty at rest, whose text alone changes, and
+  the checks that read these elements to be decided then, without weakening
+  them.
 - `LIMITE`: Vue ignores the events of an unmounted component, so no mutation
   of the emitting code shows a late 401 moving the visitor. Only a mutation
   that calls the router instead of emitting (MF200) does.
