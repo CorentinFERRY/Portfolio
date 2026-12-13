@@ -2,10 +2,16 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import LoginForm from '../components/LoginForm.vue'
-import { AuthUnavailableError, InvalidCredentialsError, login } from '../services/auth'
+import {
+  AuthUnavailableError,
+  InvalidCredentialsError,
+  login,
+  TooManyAttemptsError,
+} from '../services/auth'
+import { installFakeXhr, type FakeXhr, type RecordedRequest, type Reply } from './fakeXhr'
 
 // The form only knows the typed errors of the service: the service is the only
-// module that touches axios. One end-to-end test below runs the real service.
+// module that touches axios. The end-to-end tests below run the real service.
 vi.mock('../services/auth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/auth')>()),
   login: vi.fn(),
@@ -15,6 +21,7 @@ const loginMock = vi.mocked(login)
 
 const INVALID_CREDENTIALS_TEXT = 'Identifiants incorrects'
 const GENERIC_ERROR_TEXT = 'Une erreur est survenue, réessayez'
+const TOO_MANY_ATTEMPTS_TEXT = 'Trop de tentatives de connexion, réessayez plus tard'
 const SENTINEL = 'SECRET_SERVER_DETAIL'
 const USERNAME = 'typed-admin-name'
 const PASSWORD = 'typed-admin-password'
@@ -156,6 +163,16 @@ describe('LoginForm', () => {
     expect(alertText(wrapper)).toBe(GENERIC_ERROR_TEXT)
   })
 
+  it('shows the dedicated message on TooManyAttemptsError', async () => {
+    loginMock.mockRejectedValue(new TooManyAttemptsError())
+    const wrapper = mount(LoginForm)
+
+    await fillAndSubmit(wrapper)
+
+    expect(alertText(wrapper)).toBe(TOO_MANY_ATTEMPTS_TEXT)
+    expect(wrapper.emitted('authenticated')).toBeUndefined()
+  })
+
   it('shows the distinct generic message, never the error text, on an unexpected error', async () => {
     loginMock.mockRejectedValue(new Error(SENTINEL))
     const wrapper = mount(LoginForm)
@@ -169,6 +186,7 @@ describe('LoginForm', () => {
   it.each([
     ['InvalidCredentialsError', () => new InvalidCredentialsError()],
     ['AuthUnavailableError', () => new AuthUnavailableError()],
+    ['TooManyAttemptsError', () => new TooManyAttemptsError()],
   ])('enables the button again after %s', async (_label, error) => {
     loginMock.mockRejectedValue(error())
     const wrapper = mount(LoginForm)
@@ -219,69 +237,25 @@ describe('LoginForm', () => {
 // End to end: the form, the real service and the real axios against a fake
 // XMLHttpRequest. The server text must never reach the rendered page.
 describe('LoginForm with the real auth service', () => {
-  type Reply = { status: number; body?: unknown }
-
+  let fakeXhr: FakeXhr
   let loginReplies: Reply[]
 
-  class FakeXMLHttpRequest {
-    onloadend: (() => void) | null = null
-    onerror: ((event: unknown) => void) | null = null
-    onabort: (() => void) | null = null
-    ontimeout: (() => void) | null = null
-    readyState = 0
-    status = 0
-    statusText = ''
-    responseText = ''
-    responseURL = ''
-    timeout = 0
-    private method = ''
-    private url = ''
-    private responseHeaders = ''
-
-    open(method: string, url: string): void {
-      this.method = method
-      this.url = url
-    }
-
-    setRequestHeader(): void {}
-
-    getAllResponseHeaders(): string {
-      return this.responseHeaders
-    }
-
-    addEventListener(): void {}
-
-    removeEventListener(): void {}
-
-    abort(): void {}
-
-    send(): void {
-      setTimeout(() => {
-        const reply: Reply =
-          this.method === 'POST' && this.url === '/api/auth/login'
-            ? (loginReplies.shift() ?? { status: 500 })
-            : { status: 204 }
-
-        this.readyState = 4
-        this.status = reply.status
-        if (reply.body !== undefined) {
-          this.responseText = JSON.stringify(reply.body)
-          this.responseHeaders = 'content-type: application/json\r\n'
-        }
-        this.onloadend?.()
-      })
-    }
+  function backend(request: RecordedRequest): Reply {
+    return request.method === 'POST' && request.url === '/api/auth/login'
+      ? (loginReplies.shift() ?? { status: 500 })
+      : { status: 204 }
   }
 
   beforeEach(async () => {
     const actual = await vi.importActual<typeof import('../services/auth')>('../services/auth')
     loginMock.mockReset()
     loginMock.mockImplementation(actual.login)
-    vi.stubGlobal('XMLHttpRequest', FakeXMLHttpRequest)
+    fakeXhr = installFakeXhr(() => backend)
   })
 
   afterEach(() => {
-    vi.unstubAllGlobals()
+    vi.useRealTimers()
+    fakeXhr.uninstall()
   })
 
   it('never renders the server text of a 401 or a 500', async () => {
@@ -302,5 +276,34 @@ describe('LoginForm with the real auth service', () => {
 
     expect(wrapper.html()).not.toContain(SENTINEL)
     expect(loginReplies).toHaveLength(0)
+  })
+
+  it('shows the blocked message, never the server text, on a 429', async () => {
+    loginReplies = [{ status: 429, body: { error: SENTINEL, message: SENTINEL } }]
+    const wrapper = mount(LoginForm)
+
+    await fillAndSubmit(wrapper)
+    await vi.waitFor(() => expect(wrapper.find('[role="alert"]').exists()).toBe(true))
+
+    expect(alertText(wrapper)).toBe(TOO_MANY_ATTEMPTS_TEXT)
+    expect(wrapper.html()).not.toContain(SENTINEL)
+  })
+
+  it('enables the button again when the backend never answers', async () => {
+    vi.useFakeTimers()
+    loginReplies = ['silent']
+    const wrapper = mount(LoginForm)
+
+    await fillAndSubmit(wrapper)
+    await vi.advanceTimersByTimeAsync(10)
+    expect(loginReplies, 'the login request was sent').toHaveLength(0)
+    expect(wrapper.get('button[type="submit"]').attributes()).toHaveProperty('disabled')
+
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(
+      wrapper.get('button[type="submit"]').attributes(),
+      'button once the login has timed out',
+    ).not.toHaveProperty('disabled')
+    expect(alertText(wrapper)).toBe(GENERIC_ERROR_TEXT)
   })
 })

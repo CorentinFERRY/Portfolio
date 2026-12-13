@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
-import { InvalidCredentialsError, login } from '../services/auth'
+import { InvalidCredentialsError, login, TooManyAttemptsError } from '../services/auth'
 
 const emit = defineEmits<{ authenticated: [] }>()
 
@@ -9,10 +9,21 @@ const emit = defineEmits<{ authenticated: [] }>()
 // from the server or from an error, and never says which field was wrong.
 const MESSAGES = {
   invalid_credentials: 'Identifiants incorrects',
+  too_many_attempts: 'Trop de tentatives de connexion, réessayez plus tard',
   unavailable: 'Une erreur est survenue, réessayez',
 } as const
 
 type ErrorCode = keyof typeof MESSAGES
+
+function errorCodeOf(error: unknown): ErrorCode {
+  if (error instanceof InvalidCredentialsError) {
+    return 'invalid_credentials'
+  }
+  if (error instanceof TooManyAttemptsError) {
+    return 'too_many_attempts'
+  }
+  return 'unavailable'
+}
 
 const username = ref('')
 const password = ref('')
@@ -31,7 +42,7 @@ async function submit(): Promise<void> {
     await login({ username: username.value, password: password.value })
     emit('authenticated')
   } catch (error) {
-    errorCode.value = error instanceof InvalidCredentialsError ? 'invalid_credentials' : 'unavailable'
+    errorCode.value = errorCodeOf(error)
   } finally {
     pending.value = false
   }

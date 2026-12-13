@@ -24,7 +24,19 @@ export class InvalidCredentialsError extends Error {
   }
 }
 
-/** Any other failure: CSRF refusal, server error, network error, bad body. */
+/**
+ * The backend blocks every login for now (429). Retry-After is not kept: it
+ * holds the fixed length of the window, not the time left (ADR 0013), so a
+ * delay shown from it would be wrong.
+ */
+export class TooManyAttemptsError extends Error {
+  constructor() {
+    super('Too many login attempts')
+    this.name = 'TooManyAttemptsError'
+  }
+}
+
+/** Any other failure: CSRF refusal, server error, network error, timeout, bad body. */
 export class AuthUnavailableError extends Error {
   constructor() {
     super('Authentication is unavailable')
@@ -32,14 +44,25 @@ export class AuthUnavailableError extends Error {
   }
 }
 
-// The backend names its CSRF cookie __Host-XSRF-TOKEN, while axios looks for
-// XSRF-TOKEN by default. The header name is the axios default, kept explicit
-// as the contract with the backend. axios sends it on same-origin requests
-// only.
-const http = axios.create({
-  baseURL: '/api/auth',
+// Without a limit, a silent backend would leave the login button disabled for
+// ever. It applies to each request, and a login sends up to three of them.
+const AUTH_TIMEOUT_MS = 10_000
+
+/**
+ * The backend names its CSRF cookie __Host-XSRF-TOKEN, while axios looks for
+ * XSRF-TOKEN by default. The header name is the axios default, kept explicit
+ * as the contract with the backend. axios sends it on same-origin requests
+ * only. Exported so that every service that changes data shares one contract.
+ */
+export const CSRF_SETTINGS = {
   xsrfCookieName: '__Host-XSRF-TOKEN',
   xsrfHeaderName: 'X-XSRF-TOKEN',
+} as const
+
+const http = axios.create({
+  baseURL: '/api/auth',
+  timeout: AUTH_TIMEOUT_MS,
+  ...CSRF_SETTINGS,
 })
 
 function statusOf(error: unknown): number | undefined {
@@ -67,8 +90,8 @@ async function refreshCsrfAfterRotation(): Promise<void> {
 }
 
 /**
- * Signs the admin in. A failed login (401) leaves the CSRF token valid, so
- * no new token is fetched after it.
+ * Signs the admin in. A refused login (401 or 429) leaves the CSRF token
+ * valid, so no new token is fetched after it.
  */
 export async function login(credentials: Credentials): Promise<void> {
   await fetchCsrf()
@@ -78,8 +101,12 @@ export async function login(credentials: Credentials): Promise<void> {
       password: credentials.password,
     })
   } catch (error) {
-    if (statusOf(error) === 401) {
+    const status = statusOf(error)
+    if (status === 401) {
       throw new InvalidCredentialsError()
+    }
+    if (status === 429) {
+      throw new TooManyAttemptsError()
     }
     throw new AuthUnavailableError()
   }

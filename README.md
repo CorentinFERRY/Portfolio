@@ -31,9 +31,11 @@ AGENTS.md   Conventions and rules for AI coding agents working in this repositor
 `AGENTS.md` holds the conventions and rules that any AI coding agent working in
 this repository must follow.
 
-`backend/` is the Spring Boot skeleton and `frontend/` contains the Vue 3
-TypeScript skeleton. Technical decisions are recorded as short notes in
-`docs/decisions/`.
+`backend/` is the Spring Boot API and `frontend/` the Vue 3 TypeScript
+application: `views/` holds the pages of the router, `components/` their
+parts, `services/` the only modules that call the API, and `__tests__/` the
+specs with their shared helpers. Technical decisions are recorded as short
+notes in `docs/decisions/`.
 
 ## Prerequisites
 
@@ -55,6 +57,19 @@ npm run preview
 ```
 
 Use `npm install` only to add an approved dependency; otherwise use `npm ci`.
+
+Pages: `/` shows the published projects, `/admin/login` the login form, and
+`/admin` the admin dashboard, open only after `GET /api/auth/me` answers 200.
+Its Projets tab lists every repository GitHub returns, each with a checkbox:
+a change is sent as the `PUT` or `DELETE` of its selection, and the box moves
+only once the backend has confirmed it. Decisions are in
+`docs/decisions/0015-frontend-router.md`, `0016-admin-repository-service.md`
+and `0017-admin-projects-tab.md`.
+
+`npm test` fails any test during which Vue warns, even a passing one
+(`docs/decisions/0018-vue-warning-guard.md`). Vitest prints the console of the
+failed tests only; to see the console of every test, run
+`npm test -- --disableConsoleIntercept`.
 
 To see real projects in dev, start the backend first, then `npm run dev`: Vite
 proxies `/api` requests to `PORTFOLIO_BACKEND_URL`, which defaults to

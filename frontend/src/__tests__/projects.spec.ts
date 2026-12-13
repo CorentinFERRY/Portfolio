@@ -47,7 +47,7 @@ describe('getProjects', () => {
     await getProjects()
 
     expect(get).toHaveBeenCalledTimes(1)
-    expect(get).toHaveBeenCalledWith('/api/projects')
+    expect(get).toHaveBeenCalledWith('/api/projects', { timeout: 20_000 })
   })
 
   it('returns the response array unchanged', async () => {
