@@ -18,7 +18,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.junit.jupiter.api.Named.named;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
@@ -46,7 +46,9 @@ class ContentRulesLeakTest {
 		ContentRuleViolation violation = violationOf(call);
 
 		assertEquals(expected, violation.rule(), "rule");
-		assertNull(violation.getCause(), "cause");
+		// Not assertNull: its failure message would print the cause, whose own
+		// message may quote the value (observed under MH80).
+		assertTrue(violation.getCause() == null, () -> "cause: " + masked(causeChain(violation.getCause())));
 		assertEquals(0, violation.getSuppressed().length, "suppressed exceptions");
 
 		Map<String, String> places = new LinkedHashMap<>();

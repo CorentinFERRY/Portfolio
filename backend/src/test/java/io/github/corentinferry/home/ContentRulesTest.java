@@ -130,11 +130,17 @@ class ContentRulesTest {
 	// R3: length in code points, maximum included, after normalization
 
 	@Test
-	void acceptsExactlyMaxCodePoints() {
+	void acceptsExactlyMaxCodePointsOnALine() {
 		String fiveFaces = GRINNING_FACE.repeat(5);
 
-		assertEquals(fiveFaces, ContentRules.requiredLine(FIELD, fiveFaces, 5), "line");
-		assertEquals(fiveFaces, ContentRules.requiredText(FIELD, fiveFaces, 5), "text");
+		assertEquals(fiveFaces, ContentRules.requiredLine(FIELD, fiveFaces, 5));
+	}
+
+	@Test
+	void acceptsExactlyMaxCodePointsInAText() {
+		String fiveFaces = GRINNING_FACE.repeat(5);
+
+		assertEquals(fiveFaces, ContentRules.requiredText(FIELD, fiveFaces, 5));
 	}
 
 	@ParameterizedTest(name = "{0}")
@@ -175,9 +181,16 @@ class ContentRulesTest {
 				arguments(named("optional line, LF", OPTIONAL_LINE), "a\nb"));
 	}
 
-	@Test
-	void keepsLineBreakInText() {
-		assertEquals("a\nb", REQUIRED_TEXT.apply("a\nb"));
+	@ParameterizedTest(name = "{0}")
+	@MethodSource
+	void keepsLineBreakInText(UnaryOperator<String> rule) {
+		assertEquals("a\nb", rule.apply("a\nb"));
+	}
+
+	static Stream<Named<UnaryOperator<String>>> keepsLineBreakInText() {
+		return Stream.of(
+				named("required text", REQUIRED_TEXT),
+				named("optional text", OPTIONAL_TEXT));
 	}
 
 	@ParameterizedTest(name = "{0}")
@@ -289,7 +302,9 @@ class ContentRulesTest {
 				arguments(named("linkedin, pipe in the path", LINKEDIN), LINKEDIN_PREFIX + "a|b"),
 				arguments(named("linkedin, no host", LINKEDIN), "https:///in/example"),
 				arguments(named("linkedin, opaque", LINKEDIN), "https:www.linkedin.com/in/example"),
-				arguments(named("cv link, space in the host", CV_LINK), "https://exa mple.com/cv.pdf"));
+				arguments(named("cv link, space in the host", CV_LINK), "https://exa mple.com/cv.pdf"),
+				arguments(named("cv link, no host", CV_LINK), "https:///cv.pdf"),
+				arguments(named("cv link, opaque", CV_LINK), "https:cv.pdf"));
 	}
 
 	@ParameterizedTest(name = "{0}")
