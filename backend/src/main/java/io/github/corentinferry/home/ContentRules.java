@@ -100,7 +100,8 @@ public final class ContentRules {
 		return link;
 	}
 
-	private static String required(String field, String value) {
+	/** Any required value, such as a code of an enum: {@code null} is refused as {@code missing}. */
+	public static <T> T required(String field, T value) {
 		if (value == null) {
 			throw violation(field, ContentRule.MISSING);
 		}
