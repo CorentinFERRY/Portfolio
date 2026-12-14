@@ -21,6 +21,10 @@ logging:
     # At WARN it writes "Resolved [<exception>]", whose message may quote what
     # the client sent; InvalidRequestAdvice handles the body cases (ADR 0014).
     org.springframework.web.servlet.mvc.support.DefaultHandlerExceptionResolver: ERROR
+    # At TRACE they write every bound and every read value, so the home
+    # content, e-mail included, would reach the logs (slice 11b, Q11).
+    org.hibernate.orm.jdbc.bind: INFO
+    org.hibernate.orm.jdbc.extract: INFO
 github:
   api-base-url: ${GITHUB_API_BASE_URL:https://api.github.com}
   connect-timeout: ${GITHUB_CONNECT_TIMEOUT_MS:3000}
