@@ -2,7 +2,8 @@
 
 Date: 2026-12-14
 Slice: 11b (persistence of the home page content), group 0 (validation rules
-of the text, `ContentRules`, R1 to R11 below)
+of the text, `ContentRules`, R1 to R11 below) and group 1 (the home profile,
+its table and its log guard, R12 to R28 in "Group 1" below)
 
 ## Rule
 
@@ -157,3 +158,133 @@ existing test was changed.
     MH35 (accepted), MH51 (`relative_path` instead of `not_a_url`).
   - `ContentRulesLeakTest#violationLeaksNothing`, the rewritten cause check:
     MH80b (masked message, witness 0).
+
+## Group 1
+
+The rule above applies, with these differences. Each mutation ran only the
+test classes named for it, with `-Dtest`; MH129 and MH130 also ran once on
+the whole suite, without `-Dtest`, reported as `MH129-full` and
+`MH130-full`, and once on `HomeProfileCheckSessionTest` alone, reported as
+`MH129-session` and `MH130-session`. MH124 and MH132 change two files, both
+restored. The group 1 leak witness starts with the marker `rq11bprofile` and
+is searched the same way; it was found in no report and no log line, except
+for MH107, whose own print put it in the `<system-out>` of the report and in
+the Maven log.
+
+Before the final crossing, the attribution of a red to its test method was
+corrected: braces inside a source annotation, such as `@ValueSource(strings
+= { ... })` or `@CsvSource({ ... })`, had hidden the `@ParameterizedTest`
+annotation, so 49 reds of group 1 were reported outside the rule. With the
+correction they are attributed, and the group 0 result is unchanged (48
+assertions, the same 7 seen red by error only).
+
+The final crossing, over 136 runs (84 of group 0, 52 of group 1), gives 36
+assertions added by group 1: 35 seen red, 1 seen red by error only
+(`HomeProfileTest` line 83, `keepsLineBreakInPresentation`), 0 never red, 0
+outside the rule. The 10 errors not counted are the reds by error of the two
+whole suite runs, `MH129-full` and `MH130-full`: the 4 cases of
+`HomeProfileRepositoryTest` and `HomeProfileSchemaTest#rejectsSecondRowWithIdOne`,
+whose first insert is refused by the broken `CHECK`.
+
+### Counts
+
+Backend, the 7 test classes added by group 1:
+
+| Class | `@Test` methods (grep) | `@ParameterizedTest` methods (grep) | `@RepeatedTest` methods (grep) | Executed cases (Maven) |
+| --- | --- | --- | --- | --- |
+| `ProfileCodesTest` | 2 | 0 | 0 | 2 |
+| `HomeProfileTest` | 2 | 8 | 0 | 41 |
+| `HomeProfileLeakTest` | 0 | 1 | 0 | 11 |
+| `HomeProfileSchemaTest` | 2 | 9 | 0 | 47 |
+| `HomeProfileRepositoryTest` | 4 | 0 | 0 | 4 |
+| `HomeProfileCheckSessionTest` | 0 | 2 | 0 | 8 |
+| `HibernateValueLoggingLevelGuardTest` | 0 | 1 | 0 | 2 |
+| Group 1 total | 10 | 21 | 0 | 115 |
+
+Whole backend suite (`./mvnw -o clean test`): `Tests run: 964, Failures: 0,
+Errors: 0, Skipped: 0` followed by `BUILD SUCCESS`; 100 surefire reports
+holding 964 `<testcase>` elements, none with a `<failure>` or an `<error>`.
+The group 1 delta is 115 cases over the group 0 total of 849 cases. No
+existing test was changed.
+
+### Requirements and observed mutations
+
+| # | Requirement | Test | Mutation observed red | State |
+| --- | --- | --- | --- | --- |
+| R12 | The codes are a fixed contract, in this order: status `SEEKING_APPRENTICESHIP`, `SEEKING_JOB`, `IN_APPRENTICESHIP`, `EMPLOYED`, `IN_TRAINING`; availability `AVAILABLE_NOW`, `AVAILABLE_LATER`, `UNAVAILABLE` | `ProfileCodesTest#statusCodesAreTheContract`, `#availabilityCodesAreTheContract` | MH84 (`RETIRED` added, artificial; also refused by the `CHECK`); MH85 (two codes swapped) | Proven |
+| R13 | Each text field accepts its maximum in code points and refuses one more with `too_long` under its own name: location 80, title 120, presentation 2000, availabilityNote 80, workRhythm 200 | `HomeProfileTest#acceptsMaxCodePoints` (5), `#rejectsOneCodePointOverMax` (5) | MH94 to MH98 (each maximum +1); MH99 (title maximum 119); MH86 (location rule removed); MH87 | Proven |
+| R14 | Each field has its kind of rule: the one-line fields refuse LF, presentation keeps it, the e-mail is refused as `email`, LinkedIn as `linkedin_host`, the CV link as `relative_path` | `HomeProfileTest#rejectsLineBreak` (4), `#keepsLineBreakInPresentation`, `#rejectsByTheFieldRule` (3) | MH86; MH89 (presentation made one-line: red by error); MH90 (note made a text); MH91 (e-mail as a line); MH92 (LinkedIn with the CV rule); MH93 (CV link with the LinkedIn rule) | Proven |
+| R15 | The normalized value is kept, each in its own field | `HomeProfileTest#storesNormalizedValue` (8) | MH86; MH103 (title and location assignments swapped); MH126 (`title()` returns the location) | Proven |
+| R16 | A required value that is `null` is refused as `missing`: 4 texts and the 2 codes | `HomeProfileTest#rejectsMissingRequiredValue` (6) | MH86; MH88 (location made optional); MH100, MH101 (null checks of the codes removed); MH102 (status refused under the availability name) | Proven |
+| R17 | An optional value that is `null` stays `null`; `""` is refused as `blank` | `HomeProfileTest#keepsAbsentOptionalValue` (4), `#rejectsEmptyOptionalValue` (4) | MH104 (note made required: red by error); MH105 (`null` LinkedIn stored as `""`) | Proven, with the limit R17 |
+| R18 | A refused profile value never leaves the entity: not in the message, `toString`, stack trace, cause or suppressed exceptions of the violation, nor in the output; no failure message shows it unmasked | `HomeProfileLeakTest#profileViolationLeaksNothing` (11) | MH131 (location rule removed: no violation); MH87 (field and rule); MH107 (value printed); MH108 (cause chained, masked); MH109 (suppressed exception); MH110 (places to search emptied, artificial) | Proven |
+| R19 | The id is set to 1 by the constructor; the table refuses another id (`23513`) and a second row (`23505`); the valid row is accepted | `HomeProfileTest#newProfileHasIdOne`, `HomeProfileSchemaTest#acceptsValidRow`, `#rejectsIdOtherThanOne` (2), `#rejectsSecondRowWithIdOne` | MH106 (id 2); MH111 (`ck_home_profile_id` removed); MH112 (`pk_home_profile` removed, `ddl-auto=validate` still starts); MH129-full, MH130-full | Proven |
+| R20 | A JPA round trip gives back every field, the absent optionals as `null` | `HomeProfileRepositoryTest#roundTripKeepsEveryField`, `#roundTripKeepsAbsentOptionals` | MH126 | Proven |
+| R21 | Each field is stored in its own column, and the codes by their name | `HomeProfileRepositoryTest#storesEachFieldInItsColumn`, `#storesEnumsByName` | MH125 (LinkedIn and CV columns swapped); MH132 (`ORDINAL` in a `TINYINT` column: `4` instead of `IN_TRAINING`) | Proven, with the survivors MH123 and MH124 |
+| R22 | The status `CHECK` accepts every Java constant and refuses an unknown, lower case or empty code (`23513`) | `HomeProfileSchemaTest#acceptsEveryStatusCode` (5), `#rejectsUnknownStatusCode` (3) | MH113 (`EMPLOYED` branch removed); MH115 (`CHECK` removed); MH84; MH129-full | Proven |
+| R23 | The same for the availability | `HomeProfileSchemaTest#acceptsEveryAvailabilityCode` (3), `#rejectsUnknownAvailabilityCode` (3) | MH114 (`UNAVAILABLE` branch removed); MH116 (`CHECK` removed); MH129-full, MH130-full | Proven |
+| R24 | `NULL` is refused in the 7 required columns (`23502`) and accepted in the 4 optional ones | `HomeProfileSchemaTest#rejectsNullRequiredColumn` (7), `#acceptsNullOptionalColumn` (4) | MH120 (`NOT NULL` of title removed); MH121 (note made `NOT NULL`) | Proven |
+| R25 | Each text column is `VARCHAR` of twice the Java limit, written as a literal (160, 160, 240, 4000, 508, 510, 510, 400), and the code columns are `VARCHAR(32)` | `HomeProfileSchemaTest#columnLengthsAreTwiceTheJavaLimits` (10) | MH117 (161); MH118 (4001); MH119 (80) | Proven |
+| R26 | Each text column accepts its limit in astral code points (2n UTF-16 units) by JDBC | `HomeProfileSchemaTest#acceptsLimitInAstralCodePoints` (8) | MH119 (location `VARCHAR(80)`) | Proven |
+| R27 | `org.hibernate.orm.jdbc.bind` and `org.hibernate.orm.jdbc.extract`, which write every bound and read value at TRACE, run strictly above TRACE in production | `HibernateValueLoggingLevelGuardTest#productionKeepsValueLoggersAboveTrace` (2) | MH127 (`bind` at TRACE); MH128 (`extract` at TRACE) | Proven |
+| R28 | The `CHECK` constraints of `home_profile` stay valid once the session that created the table is closed | `HomeProfileCheckSessionTest#statusCheckOutlivesTheCreatingSession` (5), `#availabilityCheckOutlivesTheCreatingSession` (3) | MH129-session, MH130-session (`CHECK` written with `IN`: the 8 cases refused, `23514`) | Proven |
+
+### Mutations
+
+| # | Mutation | Verdict |
+| --- | --- | --- |
+| MH84 | `RETIRED` added to `ProfileStatus` (artificial) | red, as announced |
+| MH85 | two availability codes swapped | red, as announced |
+| MH86 | location rule removed, raw value kept | red, as announced |
+| MH87 | location and title field names swapped | red, as announced |
+| MH88 | location made optional | red, as announced |
+| MH89 | presentation made one-line | red, as announced (27 reds for 30 predicted: 3 cases set a presentation without LF) |
+| MH90 to MH93 | rule of the note, e-mail, LinkedIn and CV link changed | red, as announced |
+| MH94 to MH99 | text maximums moved by one | red, as announced |
+| MH100 to MH102 | null checks of the codes removed, wrong field name | red, as announced |
+| MH103 | title and location assignments swapped | red, as announced |
+| MH104, MH105 | note made required, `null` LinkedIn stored as `""` | red, as announced |
+| MH106 | id 2 | red, as announced |
+| MH107 to MH109 | value printed, chained as the cause, added as suppressed | red, as announced, failure messages masked |
+| MH110 | places to search emptied (artificial) | red, as announced |
+| MH111, MH112 | id `CHECK` and primary key removed | red, as announced |
+| MH113, MH114 | one `WHEN` branch removed from each code `CHECK` | red, as announced |
+| MH115, MH116 | each code `CHECK` removed | red, as announced |
+| MH117 to MH119 | column lengths changed | red, as announced |
+| MH120, MH121 | `NOT NULL` removed, added | red, as announced |
+| MH122 | status as `ORDINAL` | context refused at startup by `ddl-auto=validate`, excluded from the crossing |
+| MH123 | status as `ORDINAL` with `@JdbcTypeCode(SqlTypes.VARCHAR)` | survivor, equivalent |
+| MH124 | MH123 with the status `CHECK` removed | survivor, equivalent |
+| MH125, MH126 | LinkedIn and CV columns swapped, `title()` returns the location | red, as announced |
+| MH127, MH128 | each value logger at TRACE | red, as announced |
+| MH129, MH130 | each code `CHECK` written with `IN` | green on `HomeProfileSchemaTest` alone; red on the whole suite and on `HomeProfileCheckSessionTest` alone |
+| MH131 | MH86 replayed on `HomeProfileLeakTest` | red, as announced |
+| MH132 | status as `ORDINAL` in a `TINYINT` column, status `CHECK` removed | red, as announced |
+
+### Survivors
+
+- MH123 is equivalent. With `@JdbcTypeCode(SqlTypes.VARCHAR)`, Hibernate
+  binds an `ORDINAL` enum as its name: `storesEnumsByName`, which reads the
+  column by JDBC, finds `IN_TRAINING`. MH124 confirms it without the status
+  `CHECK`. MH132, with a `TINYINT` column, is red on the same assertion.
+- MH129 and MH130 are green on `HomeProfileSchemaTest` alone: the connection
+  that ran `schema.sql` stays open in the pool of the only Spring context,
+  so the defect of H2 2.4.240 does not show. They are red on the whole suite,
+  where other contexts close first, and on `HomeProfileCheckSessionTest`
+  alone, which closes the creating session by plain JDBC. R28 makes that
+  proof independent of the order of the tests.
+
+### Limits
+
+- `LIMITE` R17: `HomeProfileTest#rejectsEmptyOptionalValue` was seen red
+  only by MH89 and MH93, through another field of the same profile; no
+  mutation of the group targets the `blank` refusal of an optional profile
+  value, which is the group 0 rule proven by MH2.
+- `LIMITE` R28: the defect is the one of H2 2.4.240, seen with `IN` and with
+  `OR`, rewritten to `IN`; the `CHECK` constraints are written with `CASE`.
+  The decision is recorded at group 5.
+- MH122 is excluded from the crossing: the context stops before any test
+  method (`found [character varying], but expecting [tinyint]`), so its 4
+  errors have no frame in a test method.
+- Tests green when written, each with the mutations that turned it red:
+  `HomeProfileCheckSessionTest` (8 cases), MH129-session and MH130-session.
