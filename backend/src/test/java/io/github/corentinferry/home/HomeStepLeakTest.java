@@ -96,7 +96,9 @@ class HomeStepLeakTest {
 				refusal("start year out of range", fields -> fields.startYear = NUMBER),
 				refusal("end month out of range", fields -> fields.endMonth = NUMBER),
 				refusal("end month without a year", fields -> fields.endYear = null),
-				refusal("negative position", fields -> fields.position = -NUMBER));
+				refusal("negative position", fields -> fields.position = -NUMBER),
+				// A valid year is too common to be a witness: only the texts hold one here.
+				refusal("end before the start", fields -> fields.endYear = 2017));
 	}
 
 	private static Arguments refusal(String name, Consumer<StepFields> change) {

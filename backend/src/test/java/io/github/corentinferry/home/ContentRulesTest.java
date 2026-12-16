@@ -551,7 +551,8 @@ class ContentRulesTest {
 				"relative_path",
 				"email",
 				"out_of_range",
-				"duplicate"), codes);
+				"duplicate",
+				"end_before_start"), codes);
 	}
 
 	private static Stream<Arguments> inLineAndText(Named<?>... values) {

@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.fail;
 
 /**
- * R54 to R63 and R66 to R68: the constructor sends every value through its
+ * R54 to R68: the constructor sends every value through its
  * rule, under its own field name, and keeps the normalized texts. Each test
  * holds one decisive assertion; a refusal is compared as the pair of field
  * and rule code, both written out.
@@ -199,6 +199,25 @@ class HomeStepTest {
 	void rejectsNegativePosition() {
 		assertEquals(List.of("step.position", "out_of_range"),
 				outcomeOf(StepFields.valid().with(fields -> fields.position = -1)));
+	}
+
+	// The years decide alone when they differ or when a month is absent; the
+	// refused field is the one that decides.
+	@ParameterizedTest(name = "{0}-{1} to {2}-{3}")
+	@CsvSource({ "2019, , 2018, , step.endYear", "2018, 1, 2017, 12, step.endYear", "2019, 5, 2018, , step.endYear",
+			"2019, , 2018, 5, step.endYear", "2018, 5, 2018, 4, step.endMonth" })
+	void rejectsEndBeforeStart(Integer startYear, Integer startMonth, Integer endYear, Integer endMonth, String field) {
+		assertEquals(List.of(field, "end_before_start"),
+				outcomeOf(StepFields.valid().withDates(startYear, startMonth, endYear, endMonth)));
+	}
+
+	// Equal dates, then one absent month in the same year, then a month that
+	// is smaller but in a later year.
+	@ParameterizedTest(name = "{0}-{1} to {2}-{3}")
+	@CsvSource({ "2018, , 2018, ", "2018, 5, 2018, 5", "2018, , 2018, 5", "2018, 5, 2018, ", "2018, 12, 2019, 1" })
+	void acceptsEndNotBeforeStart(Integer startYear, Integer startMonth, Integer endYear, Integer endMonth) {
+		assertEquals(Arrays.asList(startYear, startMonth, endYear, endMonth),
+				datesOf(accepted(StepFields.valid().withDates(startYear, startMonth, endYear, endMonth))));
 	}
 
 	private static List<Integer> datesOf(HomeStep step) {

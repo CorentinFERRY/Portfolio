@@ -80,6 +80,7 @@ public class HomeStep {
 		if (endYear == null && endMonth != null) {
 			throw new ContentRuleViolation("step.endYear", ContentRule.MISSING);
 		}
+		requireEndNotBeforeStart(startYear, startMonth, endYear, endMonth);
 		this.position = inRange("step.position", position, 0, Integer.MAX_VALUE);
 	}
 
@@ -89,6 +90,23 @@ public class HomeStep {
 			throw new ContentRuleViolation(field, ContentRule.OUT_OF_RANGE);
 		}
 		return value;
+	}
+
+	/**
+	 * An absent month cannot be compared, so the years then decide alone. The
+	 * violation names the field that decides.
+	 */
+	private static void requireEndNotBeforeStart(Integer startYear, Integer startMonth, Integer endYear,
+			Integer endMonth) {
+		if (endYear == null) {
+			return;
+		}
+		if (endYear < startYear) {
+			throw new ContentRuleViolation("step.endYear", ContentRule.END_BEFORE_START);
+		}
+		if (endYear.equals(startYear) && startMonth != null && endMonth != null && endMonth < startMonth) {
+			throw new ContentRuleViolation("step.endMonth", ContentRule.END_BEFORE_START);
+		}
 	}
 
 	public Long id() {

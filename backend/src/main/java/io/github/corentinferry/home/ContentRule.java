@@ -25,7 +25,8 @@ public enum ContentRule {
 	RELATIVE_PATH,
 	EMAIL,
 	OUT_OF_RANGE,
-	DUPLICATE;
+	DUPLICATE,
+	END_BEFORE_START;
 
 	public String code() {
 		return name().toLowerCase(Locale.ROOT);
