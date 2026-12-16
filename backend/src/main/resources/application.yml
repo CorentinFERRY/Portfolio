@@ -25,6 +25,9 @@ logging:
     # content, e-mail included, would reach the logs (slice 11b, Q11).
     org.hibernate.orm.jdbc.bind: INFO
     org.hibernate.orm.jdbc.extract: INFO
+    # At WARN it writes the database message, and H2 quotes the stored values
+    # of a refused row in it, profile e-mail included (slice 11b, Q11).
+    org.hibernate.orm.jdbc.error: ERROR
 github:
   api-base-url: ${GITHUB_API_BASE_URL:https://api.github.com}
   connect-timeout: ${GITHUB_CONNECT_TIMEOUT_MS:3000}
