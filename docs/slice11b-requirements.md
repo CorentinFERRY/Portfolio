@@ -1,12 +1,13 @@
 # Slice 11b requirements traceability
 
-Date: 2026-12-14, groups 2 and 3 on 2026-12-16
+Date: 2026-12-14, groups 2 to 4 on 2026-12-16
 Slice: 11b (persistence of the home page content), group 0 (validation rules
 of the text, `ContentRules`, R1 to R11 below), group 1 (the home profile,
 its table and its log guard, R12 to R28 in "Group 1" below), group 2 (the
 home bubbles, their table and the database refusals kept out of the logs, R29
-to R52 in "Group 2" below) and group 3 (the steps of the timeline and their
-table, R53 to R82 in "Group 3" below)
+to R52 in "Group 2" below), group 3 (the steps of the timeline and their
+table, R53 to R82 in "Group 3" below) and group 4 (the main hobbies and their
+table, R83 to R98 in "Group 4" below)
 
 ## Rule
 
@@ -657,3 +658,136 @@ which gained the code `end_before_start`; its class still runs 171 cases.
   - `HomeStepTest#keepsAbsentDates` (3): MH235, MH249.
   - `HomeStepTest#acceptsPositionZero` (1): MH238.
   - `HomeStepTest#acceptsEndNotBeforeStart` (5): MH299 to MH303.
+
+## Group 4
+
+The rule above applies, with these differences. Each mutation ran only the
+test class that targets it, with `-Dtest`. MH349 changes a test file; the
+hashes of the 146 test files were the same after its restore. MH313 to MH353
+were played on the code of `feat(home): add the home hobby entity and its
+schema`: 41 played, 40 killed, 1 survivor (MH339). MH353 was added after a
+first crossing, to see the leak test red through the description too.
+
+The hobby tests share two leak witnesses, searched the same way as the
+others: a text that starts with the marker `rq11bhobby`, and the number
+827364519 for a refused position. They were found in no report and no log
+line, except for the two mutations that write them on the output themselves:
+MH346 (the position printed) and MH351 (Hibernate logs the database message).
+The failure messages mask them.
+
+The final crossing, over 356 runs (84 of group 0, 52 of group 1, 72 of group
+2, 107 of group 3, 41 of group 4), gives 34 assertions added by group 4: 34
+seen red, 0 seen red by error only, 0 never red, 0 outside the rule. Over the
+whole slice, 249 assertions: 241 seen red, the same 8 seen red by error only,
+0 never red. The 14 errors not counted are still those of `MH129-full`,
+`MH130-full` and MH284.
+
+### Counts
+
+Backend, the 6 test classes added by group 4:
+
+| Class | `@Test` methods (grep) | `@ParameterizedTest` methods (grep) | `@RepeatedTest` methods (grep) | Executed cases (Maven) |
+| --- | --- | --- | --- | --- |
+| `HomeHobbyTest` | 8 | 3 | 0 | 14 |
+| `HomeHobbyLeakTest` | 0 | 4 | 0 | 16 |
+| `HomeHobbySchemaTest` | 4 | 3 | 0 | 12 |
+| `HomeHobbyCheckSessionTest` | 0 | 1 | 0 | 2 |
+| `HomeHobbyRepositoryTest` | 4 | 0 | 0 | 4 |
+| `HomeHobbyRefusalLoggingTest` | 1 | 0 | 0 | 1 |
+| Group 4 total | 17 | 11 | 0 | 49 |
+
+Whole backend suite (`./mvnw -o clean test -DtrimStackTrace=false`): `Tests
+run: 1252, Failures: 0, Errors: 0, Skipped: 0` followed by `BUILD SUCCESS`;
+124 surefire reports holding 1252 `<testcase>` elements, none with a
+`<failure>` or an `<error>`.
+The group 4 delta is 49 cases over the group 3 total of 1203 cases. No test of
+the previous groups was changed, and no rule code was added: R10 still holds
+19 codes.
+
+### Requirements and observed mutations
+
+| # | Requirement | Test | Mutation observed red | State |
+| --- | --- | --- | --- | --- |
+| R83 | The title is required, on one line: `missing`, `blank`, `line_break` | `HomeHobbyTest#rejectsMissingTitle`, `#rejectsBlankTitle`, `#rejectsLineBreakInTitle` | MH313 (title made optional); MH314 (title made a text); MH317 (rule removed); MH325 | Proven |
+| R84 | The description is required and may hold line feeds: `missing`, `blank`, CRLF becomes LF | `HomeHobbyTest#rejectsMissingDescription`, `#rejectsBlankDescription`, `#keepsLineBreaksInDescription` | MH318 (description made optional); MH319 (description made a line); MH322 (rule removed); MH326 | Proven |
+| R85 | The title holds at most 80 code points, the description 1000 (`too_long` above) | `HomeHobbyTest#acceptsMaxCodePoints` (2, in emojis), `#rejectsOneCodePointOverMax` (2) | MH316, MH321 (each maximum minus 1); MH315, MH320 (each maximum plus 1); MH317, MH322 | Proven |
+| R86 | The stored texts are stripped and composed to NFC | `HomeHobbyTest#storesNormalizedText` (2) | MH317, MH322 (each rule removed) | Proven |
+| R87 | The position is zero or more (`out_of_range`) | `HomeHobbyTest#acceptsPositionZero`, `#rejectsNegativePosition` | MH324 (minimum 1); MH323 (check removed); MH327 | Proven |
+| R88 | Each refusal names its own field: `hobby.title`, `hobby.description`, `hobby.position` | every refusal case of `HomeHobbyTest` | MH325 to MH327 (each field name changed) | Proven |
+| R89 | A refused hobby never leaks a value: not in the message, `toString`, stack trace, cause or suppressed exceptions of the violation, nor in the output; no failure message shows it unmasked | `HomeHobbyLeakTest#violationTextHoldsNothing` (4), `#violationHasNoCause` (4), `#violationSuppressesNothing` (4), `#outputHoldsNothing` (4) | MH344 (title in the message, masked); MH353 (description in the message, masked); MH345 (refused position in the message, masked); MH349 (places to search emptied, artificial); MH347 (cause added); MH348 (suppressed exception added); MH346 (refused position printed); MH350 (no violation: the 4 tests) | Proven |
+| R90 | `NULL` is refused in the id, the title, the description and the position (`23502`) | `HomeHobbySchemaTest#rejectsNullRequiredColumn` (4) | MH332 to MH334 (`NOT NULL` of the title, description and position removed); MH337 (id) | Proven |
+| R91 | The position `CHECK` accepts 0 and refuses a negative position (`23513`) | `HomeHobbySchemaTest#acceptsPositionZero`, `#rejectsNegativePosition` | MH329 (`> 0`); MH328 (`CHECK` removed) | Proven |
+| R92 | The title is `VARCHAR(160)` and the description `VARCHAR(2000)`, twice the Java limits; each column accepts its Java limit in emojis | `HomeHobbySchemaTest#columnLengths` (2), `#acceptsLimitInEmojis` (2) | MH330, MH331 (each column at the Java limit: `22001`) | Proven, with the limit R92 |
+| R93 | Two hobbies may have the same title: there is no uniqueness on it | `HomeHobbySchemaTest#acceptsSameTitleTwice` | MH335 (`UNIQUE (title)` added: the second row refused, `23505`) | Proven |
+| R94 | The same id is refused twice (`23505`) | `HomeHobbySchemaTest#rejectsDuplicateId` | MH336 (`pk_home_hobby` removed); MH337 | Proven |
+| R95 | The only `CHECK` of the table stays valid once the session that created it is closed: position 0 is accepted, a negative one is refused (`23513`) | `HomeHobbyCheckSessionTest#positionCheckOutlivesTheCreatingSession` (2) | MH338 (`CHECK` written with `IN`: the 2 cases, `23514`, root cause `The database has been closed`) | Proven |
+| R96 | A JPA round trip gives back every field, and each field is stored in its own column | `HomeHobbyRepositoryTest#roundTripKeepsEveryField`, `#storesEachFieldInItsColumn` | MH343 (`description()` returns `null`); MH342 (title and description columns swapped) | Proven |
+| R97 | The hobbies are read in one list sorted by position, then id | `HomeHobbyRepositoryTest#sortsByPosition`, `#breaksTiesById` | MH341 (position removed from the sort); MH340 (id in descending order) | Proven, with the survivor MH339 |
+| R98 | A hobby refused by the database (`22001`, whose message quotes the start of the value) puts nothing of it in the output of the production configuration | `HomeHobbyRefusalLoggingTest#refusedHobbyIsNotLogged` | MH351 (`WARN`: witness in the output, masked); MH352 (title `VARCHAR(4000)`: no refusal) | Proven, with the limit R98 |
+
+### Mutations
+
+"Extra red" has the same meaning as in group 2.
+
+| # | Mutation | Verdict |
+| --- | --- | --- |
+| MH313, MH314 | title no longer required, then made a text | red, as announced |
+| MH315, MH316 | maximum of the title 81, then 79 | red, as announced |
+| MH317 | rule of the title removed | red, as announced: 5 cases of the title |
+| MH318, MH319 | description no longer required, then made a line | red, as announced |
+| MH320, MH321 | maximum of the description 1001, then 999 | red, as announced |
+| MH322 | rule of the description removed | red, as announced: 5 cases of the description |
+| MH323, MH324 | Java position check removed, then minimum 1 | red, as announced |
+| MH325 to MH327 | field name changed: title, description, position | red, as announced (4, 3 and 1 cases) |
+| MH328, MH329 | position `CHECK` removed, then `> 0` | red, as announced |
+| MH330, MH331 | title, then description at the Java limit instead of twice it | red, as announced |
+| MH332 to MH334 | `NOT NULL` of the title, description and position removed | red, as announced |
+| MH335 | `UNIQUE (title)` added | red, as announced: `23505` on the second row, from the added constraint |
+| MH336 | `pk_home_hobby` removed | red, as announced |
+| MH337 | `pk_home_hobby` and `IDENTITY` removed | red, as announced; extra red `rejectsDuplicateId` |
+| MH338 | position `CHECK` written with `IN` | red, as announced: the 2 cases of `HomeHobbyCheckSessionTest` |
+| MH339 | id removed from the sort, through an added `@Query` | **survived**, as announced |
+| MH340, MH341 | id in descending order, then position removed from the sort, through an added `@Query` | red, as announced |
+| MH342 | title and description columns swapped | red, as announced |
+| MH343 | `description()` returns `null` | red, as announced |
+| MH344, MH345 | title, then refused position in the message | red, as announced, failure messages masked |
+| MH346 | refused position printed | red, as announced, failure message masked |
+| MH347, MH348 | cause, then suppressed exception added, without the value | red, as announced |
+| MH349 | places to search emptied, with blank lines (artificial) | red, as announced |
+| MH350 | MH323 replayed on `HomeHobbyLeakTest` | red, as announced: the 4 tests |
+| MH351 | SQL error logger at `WARN` | red, as announced, failure message masked |
+| MH352 | title as `VARCHAR(4000)` | red, as announced |
+| MH353 | description in the message | red, as announced: the case of the description, failure message masked |
+
+### Survivors
+
+- MH339 is equivalent under H2, for the reason given for MH280: the rows are
+  read in the order of the primary key, so equal positions still come out by
+  id. MH340 proves that the test sees the order of the ids. The id stays in
+  the sort; both mutations are to be played again on PostgreSQL in slice 13.
+
+### Limits
+
+- `LIMITE` R83, R84: the text rules are in Java only. The schema checks the
+  presence and the length, so a direct SQL insertion can store a blank title,
+  a text that is not in NFC or a forbidden character.
+- `LIMITE` R85: an emoji built with a zero width joiner is refused, as for
+  R5.
+- `LIMITE` R92: the schema is a net, not the exact limit, as for R44: it
+  accepts texts of one UTF-16 unit per code point up to twice the Java limit.
+- `LIMITE` R98: as for R30, only the logs are covered. The exception of a
+  refusal keeps the database message, so the start of the value. No endpoint
+  writes a hobby in slice 11b; slice 11d must prove it on the HTTP response.
+- Debt: the Java check of the position is written three times, in
+  `HomeBubble`, `HomeStep` and `HomeHobby`. It was not factored out here, to
+  leave the classes already mutated untouched; it is to be considered in
+  slice 11d, with the renumbering of the positions.
+- MH347 and MH348 add an exception that does not quote the value, as MH182
+  and MH183 do, so that only the targeted test turns red.
+- Before the implementation, the tests of R89, R93, R96, R97 and R98 were red
+  for lack of a rule, a table or a repository, not for the defect they
+  target. The mutations are their proof.
+- Tests green when written, against the skeleton, each with the mutations
+  that turned it red:
+  - `HomeHobbyTest#acceptsMaxCodePoints` (2): MH316, MH321.
+  - `HomeHobbyTest#acceptsPositionZero` (1): MH324.
