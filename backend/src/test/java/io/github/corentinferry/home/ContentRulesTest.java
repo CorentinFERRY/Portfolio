@@ -550,7 +550,8 @@ class ContentRulesTest {
 				"linkedin_path",
 				"relative_path",
 				"email",
-				"out_of_range"), codes);
+				"out_of_range",
+				"duplicate"), codes);
 	}
 
 	private static Stream<Arguments> inLineAndText(Named<?>... values) {
