@@ -1,11 +1,12 @@
 # Slice 11b requirements traceability
 
-Date: 2026-12-14, group 2 on 2026-12-16
+Date: 2026-12-14, groups 2 and 3 on 2026-12-16
 Slice: 11b (persistence of the home page content), group 0 (validation rules
 of the text, `ContentRules`, R1 to R11 below), group 1 (the home profile,
-its table and its log guard, R12 to R28 in "Group 1" below) and group 2 (the
+its table and its log guard, R12 to R28 in "Group 1" below), group 2 (the
 home bubbles, their table and the database refusals kept out of the logs, R29
-to R52 in "Group 2" below)
+to R52 in "Group 2" below) and group 3 (the steps of the timeline and their
+table, R53 to R82 in "Group 3" below)
 
 ## Rule
 
@@ -67,7 +68,7 @@ existing test was changed.
 | R7 | A LinkedIn link has the host `linkedin.com` or `www.linkedin.com`, no explicit port (`linkedin_host`), a path `/in/` followed by a handle (`linkedin_path`), and at most 255 code points | `ContentRulesTest#acceptsLinkedInProfiles` (4), `#rejectsLinkedInOver255CodePoints`, `#rejectsOtherLinkedInHosts` (6), `#rejectsOtherLinkedInPaths` (6) | MH17, MH18 (maximum 254 and 256); MH39, MH40 (one host removed); MH41 (`endsWith("linkedin.com")`); MH42 (port accepted); MH43 (host compared with case); MH44 (`/in/` prefix removed); MH45 (empty handle accepted) | Proven, with the survivor MH46 |
 | R8 | A CV link is either a root-relative path made of ASCII letters, digits and `._~/-`, without `//` or `..` (`relative_path`), or an https URL under R6; at most 255 code points | `ContentRulesTest#acceptsCvLinks` (5), `#rejectsCvLinkOver255CodePoints`, `#rejectsUnsafeRelativePaths` (12), `#rejectsCvLinkWithoutSlashOrHttps` (3) | MH17, MH18; MH47 (`//` accepted); MH48 (`..` accepted); MH49 (character list removed); MH50 (relative branch removed); MH51 (https branch refused); MH52 (`~` removed); MH53 (digits removed); MH35 (CV without a host or opaque accepted) | Proven |
 | R9 | An e-mail has exactly one `@`, a local part of 1 to 64 characters among ASCII letters, digits and `._+-`, without a dot at its edges or two dots, a domain of ASCII letters, digits, dots and hyphens with at least one dot, no empty label and no hyphen at a label edge, and at most 254 code points (`email`, `too_long`) | `ContentRulesTest#acceptsSimpleEmails` (5), `#rejectsEmailOver254CodePoints`, `#rejectsMalformedEmails` (25) | MH19, MH20 (maximum 253 and 255); MH54 (no `@`: `StringIndexOutOfBoundsException`); MH56 (domain characters); MH57 (MH55 and MH56 together: two `@` accepted); MH58 to MH63 (local part rules); MH64 to MH68 (domain rules); MH69 to MH71 (allowed characters); MH72, MH73 (local part maximum 63 and 65) | Proven, with the survivor MH55 |
-| R10 | A violation carries the field and the rule; its message is `<field>: <code>`; the codes are a fixed contract, in this order: `missing`, `blank`, `too_long`, `line_break`, `carriage_return`, `control_character`, `format_character`, `lone_surrogate`, `line_separator`, `not_a_url`, `not_https`, `user_info`, `linkedin_host`, `linkedin_path`, `relative_path`, `email`, then `out_of_range` and `duplicate`, added by group 2 (18 codes) | `ContentRulesTest#violationNamesFieldAndRule`, `#ruleCodesAreTheContract`; the field and rule checks of every refusal case | MH74 (message separator); MH75 (wrong field: 135 red); MH76 (wrong rule: 146 red); MH77 (one code renamed, artificial); MH78 (two rules swapped); MH155 (`email` and `out_of_range` swapped); MH190 (`out_of_range` and `duplicate` swapped) | Proven |
+| R10 | A violation carries the field and the rule; its message is `<field>: <code>`; the codes are a fixed contract, in this order: `missing`, `blank`, `too_long`, `line_break`, `carriage_return`, `control_character`, `format_character`, `lone_surrogate`, `line_separator`, `not_a_url`, `not_https`, `user_info`, `linkedin_host`, `linkedin_path`, `relative_path`, `email`, then `out_of_range` and `duplicate`, added by group 2, then `end_before_start`, added by group 3 (19 codes) | `ContentRulesTest#violationNamesFieldAndRule`, `#ruleCodesAreTheContract`; the field and rule checks of every refusal case | MH74 (message separator); MH75 (wrong field: 135 red); MH76 (wrong rule: 146 red); MH77 (one code renamed, artificial); MH78 (two rules swapped); MH155 (`email` and `out_of_range` swapped); MH190 (`out_of_range` and `duplicate` swapped); MH309 (`duplicate` and `end_before_start` swapped) | Proven |
 | R11 | A refused value never leaves the rules: not in the message, `toString`, stack trace, cause or suppressed exceptions of the violation, nor in the output; no failure message shows it unmasked | `ContentRulesLeakTest#violationLeaksNothing` (14 cases, one per refusing rule) | MH79 (value in the message: masked `<witness>`, witness found in no report); MH80b (parser exception chained as the cause: masked message, witness 0); MH81 (parser exception added as suppressed); MH82 (value printed: masked failure message, the witness only in the `<system-out>` of the report and in the Maven log, by the mutation's own print); MH83b (the places to search emptied, artificial) | Proven |
 
 ## Mutations
@@ -460,3 +461,199 @@ No mutation of group 2 survived.
   - `HomeBubblesTest#acceptsDistinctLabelsInOneGroup` (1): MH198, MH200.
   - `HomeBubblesTest#acceptsSingleBubble` (1): MH200.
   - `HomeBubblesTest#acceptsNoBubble` (1): MH201.
+
+## Group 3
+
+The rule above applies, with these differences. Each mutation ran only the
+test class that targets it, with `-Dtest`; MH298 ran `HomeStepTest` and
+`HomeStepLeakTest`. MH286 changes two files, both restored. MH206 to MH297
+and MH311 were played on the code of `feat(home): add the home step entity
+and its schema`, MH298 to MH310 and MH312 on that of `feat(home): refuse a
+home step that ends before it starts`.
+
+The step tests share two leak witnesses, searched the same way as the others:
+a text that starts with the marker `rq11bstep`, and the number 918273645 for
+a refused year, month or position. They were found in no report and no log
+line, except for the two mutations that write them on the output themselves:
+MH291 (the number printed) and MH296 (Hibernate logs the database message).
+The failure messages mask them.
+
+The final crossing, over 315 runs (84 of group 0, 52 of group 1, 72 of group
+2, 107 of group 3), gives 61 assertions added by group 3: 61 seen red, 0 seen
+red by error only, 0 never red, 0 outside the rule. Over the whole slice, 215
+assertions: 207 seen red, the same 8 seen red by error only, 0 never red. The
+14 errors not counted are the 10 of `MH129-full` and `MH130-full`, and 4 of
+MH284.
+
+### Counts
+
+Backend, the 7 test classes added by group 3:
+
+| Class | `@Test` methods (grep) | `@ParameterizedTest` methods (grep) | `@RepeatedTest` methods (grep) | Executed cases (Maven) |
+| --- | --- | --- | --- | --- |
+| `StepTypeTest` | 1 | 0 | 0 | 1 |
+| `HomeStepTest` | 14 | 10 | 0 | 50 |
+| `HomeStepLeakTest` | 0 | 4 | 0 | 36 |
+| `HomeStepSchemaTest` | 5 | 10 | 0 | 42 |
+| `HomeStepCheckSessionTest` | 1 | 3 | 0 | 15 |
+| `HomeStepRepositoryTest` | 6 | 0 | 0 | 6 |
+| `HomeStepRefusalLoggingTest` | 1 | 0 | 0 | 1 |
+| Group 3 total | 28 | 27 | 0 | 151 |
+
+Whole backend suite (`./mvnw -o clean test`): `Tests run: 1203, Failures: 0,
+Errors: 0, Skipped: 0` followed by `BUILD SUCCESS`; 118 surefire reports
+holding 1203 `<testcase>` elements, none with a `<failure>` or an `<error>`.
+The group 3 delta is 151 cases over the group 2 total of 1052 cases. One test
+of the previous groups was changed, `ContentRulesTest#ruleCodesAreTheContract`,
+which gained the code `end_before_start`; its class still runs 171 cases.
+
+### Requirements and observed mutations
+
+| # | Requirement | Test | Mutation observed red | State |
+| --- | --- | --- | --- | --- |
+| R53 | The type codes are a fixed contract, in this order: `EDUCATION`, `EXPERIENCE` | `StepTypeTest#typeCodesAreTheContract` | MH248 (two codes swapped) | Proven |
+| R54 | A step without a type is refused (`missing`) | `HomeStepTest#rejectsMissingType` | MH206; MH239 | Proven |
+| R55 | The title is required, on one line: `missing`, `blank`, `line_break` | `HomeStepTest#rejectsMissingTitle`, `#rejectsBlankTitle`, `#rejectsLineBreakInTitle` | MH207 (title made optional); MH208 (title made a text); MH219 (rule removed); MH240 | Proven |
+| R56 | The place is optional, on one line: `null` is kept, an empty place is `blank`, a line feed is `line_break` | `HomeStepTest#keepsAbsentPlace`, `#rejectsBlankPlace`, `#rejectsLineBreakInPlace` | MH210 (place made required); MH209 (place made a text); MH220 (rule removed); MH241 | Proven |
+| R57 | The detail is optional and may hold line feeds: `null` is kept, an empty detail is `blank`, CRLF becomes LF | `HomeStepTest#keepsAbsentDetail`, `#rejectsBlankDetail`, `#keepsLineBreaksInDetail` | MH211 (detail made required); MH212 (detail made a line); MH221 (rule removed); MH242 | Proven |
+| R58 | The title and the place hold at most 120 code points, the detail 1000 (`too_long` above) | `HomeStepTest#acceptsMaxCodePoints` (3, in emojis), `#rejectsOneCodePointOverMax` (3) | MH216 to MH218 (each maximum minus 1); MH213 to MH215 (each maximum plus 1); MH219 to MH221 | Proven |
+| R59 | The stored texts are stripped and composed to NFC | `HomeStepTest#storesNormalizedText` (3) | MH219 to MH221 (each rule removed) | Proven |
+| R60 | The start year is required (`missing`); both years go from 1950 to 2100, bounds included (`out_of_range`); the bounds are checked before the end is compared with the start | `HomeStepTest#rejectsMissingStartYear`, `#acceptsYearBounds` (2), `#rejectsYearOutOfRange` (4) | MH222 (start year not required); MH223 to MH226 (each bound moved both ways); MH227, MH228 (range check removed for the start, then the end); MH310 (end compared before the bounds); MH299 | Proven |
+| R61 | A month goes from 1 to 12, bounds included (`out_of_range`) | `HomeStepTest#acceptsMonthBounds` (4), `#rejectsMonthOutOfRange` (4) | MH229 to MH232 (each bound moved both ways); MH233, MH234 (range check removed for the start, then the end); MH249 (months swapped); MH301 | Proven |
+| R62 | The start month, the end month or the whole end may be absent, which is kept as `null`; a step without an end year is ongoing | `HomeStepTest#keepsAbsentDates` (3) | MH235 (`null` refused by the range check); MH249 | Proven |
+| R63 | An end month without an end year is refused, as `step.endYear`, `missing` | `HomeStepTest#rejectsEndMonthWithoutYear` | MH236 (check removed); MH235; MH245 | Proven |
+| R64 | An end before the start is refused (`end_before_start`): the years are compared first, then the months when the years are equal and both months are present; the field is `step.endYear` or `step.endMonth`, the one that decides; the range checks come first | `HomeStepTest#rejectsEndBeforeStart` (5), `#rejectsYearOutOfRange` (order of the checks) | MH298 (comparison removed); MH304 (years not compared when a month is absent); MH305 (months not compared); MH306, MH307 (each field name changed); MH308 (`out_of_range` instead); MH312 (`==` instead of `equals` between the years); MH299 (wrong field); MH310 (end compared before the bounds) | Proven, with the limit R64 |
+| R65 | An end equal to the start, in the same year with one month absent, or in a later year with a smaller month is accepted | `HomeStepTest#acceptsEndNotBeforeStart` (5) | MH299 (years compared with `<=`); MH300 (months compared with `<=`); MH301 (months compared whatever the years); MH302 (absent end month read as January); MH303 (absent start month read as December) | Proven |
+| R66 | A date in the future is accepted, and no rule reads the clock | `HomeStepTest#acceptsYearBounds` (2100) | MH250 (future end year refused, artificial); MH226 | Proven |
+| R67 | The position is zero or more (`out_of_range`) | `HomeStepTest#acceptsPositionZero`, `#rejectsNegativePosition` | MH238 (minimum 1); MH237 (check removed); MH247 | Proven |
+| R68 | Each refusal names its own field: `step.type`, `step.title`, `step.place`, `step.detail`, `step.startYear`, `step.startMonth`, `step.endYear`, `step.endMonth`, `step.position` | every refusal case of `HomeStepTest` | MH239 to MH247 (each field name changed); MH306, MH307 | Proven |
+| R69 | The contract of R10 ends with the 19th code, `end_before_start` | `ContentRulesTest#ruleCodesAreTheContract` | MH309 (swapped with `duplicate`) | Proven |
+| R70 | A refused step never leaks a value: not in the message, `toString`, stack trace, cause or suppressed exceptions of the violation, nor in the output; no failure message shows it unmasked | `HomeStepLeakTest#violationTextHoldsNothing` (9), `#violationHasNoCause` (9), `#violationSuppressesNothing` (9), `#outputHoldsNothing` (9) | MH289 (title in the message, masked); MH290 (refused year in the message, masked); MH294 (places to search emptied, artificial); MH292 (cause added); MH293 (suppressed exception added); MH291 (refused number printed); MH295, MH298 (no violation: the 4 tests) | Proven, with the limit R70 |
+| R71 | `NULL` is refused in the id, the type, the title, the start year and the position (`23502`), and accepted in the place, the detail, the start month and the end | `HomeStepSchemaTest#rejectsNullRequiredColumn` (5), `#acceptsNullOptionalColumn` (4), `#acceptsOngoingStep` | MH269 to MH272 (`NOT NULL` of the type, title, start year and position removed); MH279 (id); MH273 to MH277 (`NOT NULL` added to the place, detail, start month, end month and end year) | Proven |
+| R72 | The type `CHECK` accepts every Java constant and refuses any other code (`23513`) | `HomeStepSchemaTest#acceptsEveryTypeCode` (2), `#rejectsUnknownTypeCode` (3) | MH251 (`EXPERIENCE` branch removed); MH253 (`CHECK` removed) | Proven |
+| R73 | The `CHECK` of each year accepts 1950 and 2100, and refuses 1949 and 2101 (`23513`) | `HomeStepSchemaTest#acceptsYearBounds` (4), `#rejectsYearOutOfRange` (4) | MH256, MH257 (1951 to 2099 for the start, then the end); MH254, MH255 (`CHECK` removed for the start, then the end) | Proven |
+| R74 | The `CHECK` of each month accepts 1 and 12, and refuses 0 and 13 (`23513`) | `HomeStepSchemaTest#acceptsMonthBounds` (4), `#rejectsMonthOutOfRange` (4) | MH260, MH261 (2 to 11 for the start, then the end); MH258, MH259 (`CHECK` removed for the start, then the end) | Proven |
+| R75 | The schema refuses an end month without an end year (`23513`) and accepts an ongoing step | `HomeStepSchemaTest#rejectsEndMonthWithoutYear`, `#acceptsOngoingStep` | MH262 (`CHECK` removed); MH277 (`23502` instead); MH263 (`CHECK` reduced to `end_year IS NOT NULL`); MH276 | Proven |
+| R76 | The position `CHECK` accepts 0 and refuses a negative position (`23513`) | `HomeStepSchemaTest#acceptsPositionZero`, `#rejectsNegativePosition` | MH265 (`> 0`); MH264 (`CHECK` removed) | Proven |
+| R77 | The title and the place are `VARCHAR(240)` and the detail `VARCHAR(2000)`, twice the Java limits, and the type `VARCHAR(32)`; each text column accepts its Java limit in emojis | `HomeStepSchemaTest#columnLengths` (4), `#acceptsLimitInEmojis` (3) | MH266 to MH268 (each text column at the Java limit) | Proven, with the limit R77 |
+| R78 | The same id is refused twice (`23505`) | `HomeStepSchemaTest#rejectsDuplicateId` | MH278 (`pk_home_step` removed); MH279 | Proven |
+| R79 | Every `CHECK` of the table stays valid once the session that created it is closed: a valid value is accepted, an invalid one is refused (`23513`) | `HomeStepCheckSessionTest#typeCheckOutlivesTheCreatingSession` (2), `#unknownTypeIsStillRefused`, `#checkStillAcceptsAValidValue` (6), `#checkStillRefusesAnInvalidValue` (6) | MH252 (type `CHECK` written with `IN`: the 15 cases refused, `23514`, root cause `The database has been closed`); MH311 (start month `CHECK` written with `IN`: its 2 cases, `23514`, same cause) | Proven, with the limit R79 |
+| R80 | A JPA round trip gives back every field, absent ones included; each field is stored in its own column, and the type by its name | `HomeStepRepositoryTest#roundTripKeepsEveryField`, `#roundTripKeepsAbsentOptionals`, `#storesEachFieldInItsColumn`, `#storesTypeByName` | MH287 (`place()` returns `null`); MH288 (`place()` returns an empty text when absent); MH284 (title and place columns swapped); MH285 (month columns swapped); MH286 (`ORDINAL` in a `TINYINT` column: `1` instead of `EXPERIENCE`) | Proven |
+| R81 | The steps are read in one list sorted by position, then id, education and experience mixed | `HomeStepRepositoryTest#sortsByPositionWhateverTheType`, `#breaksTiesById` | MH282 (position removed from the sort); MH283 (type first in the sort); MH281 (id in descending order) | Proven, with the survivor MH280 |
+| R82 | A step refused by the database (`22001`, whose message quotes the start of the value) puts nothing of it in the output of the production configuration | `HomeStepRefusalLoggingTest#refusedStepIsNotLogged` | MH296 (`WARN`: witness in the output, masked); MH297 (title `VARCHAR(4000)`: no refusal) | Proven, with the limit R82 |
+
+### Mutations
+
+"Extra red" has the same meaning as in group 2.
+
+| # | Mutation | Verdict |
+| --- | --- | --- |
+| MH206, MH207 | type, then title no longer required | red, as announced |
+| MH208, MH209 | title, then place made a text | red, as announced |
+| MH210, MH211 | place, then detail made required | red, as announced |
+| MH212 | detail made a line | red, as announced; extra red: the 26 other cases whose step has a line feed in its detail |
+| MH213 to MH215 | maximum plus 1 for the title, place and detail | red, as announced |
+| MH216 to MH218 | maximum minus 1 for the title, place and detail | red, as announced |
+| MH219 to MH221 | rule of the title, place and detail removed | red, as announced |
+| MH222 | start year no longer required | red, as announced |
+| MH223, MH224 | first year 1949, then 1951 | red, as announced |
+| MH225, MH226 | last year 2101, then 2099 | red, as announced |
+| MH227, MH228 | range check of the start year, then of the end year removed | red, as announced |
+| MH229, MH230 | first month 0, then 2 | red, as announced |
+| MH231, MH232 | last month 13, then 11 | red, as announced |
+| MH233, MH234 | range check of the start month, then of the end month removed | red, as announced |
+| MH235 | `null` refused by the range check | red, as announced; extra red `acceptsYearBounds` and `rejectsEndMonthWithoutYear` |
+| MH236 | end month accepted without an end year | red, as announced |
+| MH237, MH238 | Java position check removed, then minimum 1 | red, as announced |
+| MH239 to MH247 | field name changed, in the order of the constructor: type, title, place, detail, start year, start month, end year, end month, position | red, as announced |
+| MH248 | two type codes swapped | red, as announced |
+| MH249 | start and end months swapped | red, as announced |
+| MH250 | future end year refused (artificial) | red, as announced |
+| MH251 | one `WHEN` branch removed from the type `CHECK` | red, as announced |
+| MH252 | type `CHECK` written with `IN` | red, as announced: the 15 cases of `HomeStepCheckSessionTest` |
+| MH253 | type `CHECK` removed | red, as announced |
+| MH254, MH255 | `CHECK` of the start year, then of the end year removed | red, as announced |
+| MH256, MH257 | start year, then end year limited to 1951 to 2099 | red, as announced |
+| MH258, MH259 | `CHECK` of the start month, then of the end month removed | red, as announced |
+| MH260, MH261 | start month, then end month limited to 2 to 11 | red, as announced |
+| MH262, MH263 | `CHECK` of the end month without a year removed, then reduced to `end_year IS NOT NULL` | red, as announced |
+| MH264, MH265 | position `CHECK` removed, then `> 0` | red, as announced |
+| MH266 to MH268 | title, place and detail at the Java limit instead of twice it | red, as announced |
+| MH269 to MH272 | `NOT NULL` of the type, title, start year and position removed | red, as announced (type: `23513` from its `CHECK` instead of `23502`) |
+| MH273 to MH275 | `NOT NULL` added to the place, detail and start month | red, as announced |
+| MH276, MH277 | `NOT NULL` added to the end month, then to the end year | red, as announced; extra red `acceptsOngoingStep` (MH276), `rejectsEndMonthWithoutYear` (MH277) |
+| MH278 | `pk_home_step` removed | red, as announced |
+| MH279 | `pk_home_step` and `IDENTITY` removed | red, as announced; extra red `rejectsDuplicateId` |
+| MH280 | id removed from the sort, through an added `@Query` | **survived**, as announced |
+| MH281, MH282 | id in descending order, then position removed from the sort, through an added `@Query` | red, as announced |
+| MH283 | type first in the sort, through an added `@Query` | red, as announced; extra red `breaksTiesById` |
+| MH284 | title and place columns swapped | red, as announced; 4 tests in error, as announced |
+| MH285 | start month and end month columns swapped | red, as announced |
+| MH286 | type as `ORDINAL` in a `TINYINT` column, type `CHECK` removed | red, as announced; extra red `storesEachFieldInItsColumn` |
+| MH287, MH288 | `place()` returns `null`, then an empty text when absent | red, as announced |
+| MH289, MH290 | title, then refused start year in the message | red, as announced, failure messages masked |
+| MH291 | refused number printed | red, as announced, failure messages masked |
+| MH292, MH293 | cause, then suppressed exception added, without the value | red, as announced |
+| MH294 | places to search emptied, with blank lines (artificial) | red, as announced |
+| MH295 | MH237 replayed on `HomeStepLeakTest` | red, as announced |
+| MH296 | SQL error logger at `WARN` | red, as announced, failure message masked |
+| MH297 | title as `VARCHAR(4000)` | red, as announced |
+| MH298 | comparison of the end with the start removed | red, as announced, on both classes |
+| MH299 | years compared with `<=` | red, as announced; extra red `acceptsYearBounds` and the last case of `rejectsEndBeforeStart` |
+| MH300 | months compared with `<=` | red, as announced |
+| MH301 | months compared whatever the years | red, as announced; extra red `acceptsMonthBounds` (2 cases) |
+| MH302, MH303 | absent end month read as 1, then absent start month read as 12 | red, as announced |
+| MH304, MH305 | years not compared when a month is absent, then months not compared | red, as announced |
+| MH306, MH307 | field name of the refusal by the years, then by the months changed | red, as announced |
+| MH308 | `out_of_range` instead of `end_before_start` | red, as announced |
+| MH309 | `duplicate` and `end_before_start` swapped | red, as announced |
+| MH310 | end compared with the start before the range checks | red, as announced |
+| MH311 | start month `CHECK` written with `IN` | red, as announced |
+| MH312 | years compared with `==` instead of `equals` | red, as announced: 2018 is outside the cache of `Integer`, so the two years are distinct objects |
+
+### Survivors
+
+- MH280 is equivalent under H2, which reads the rows in the order of the
+  primary key: without the id in the sort, equal positions still come out by
+  id. MH281 proves that the test sees the order of the ids. The id stays in
+  the sort, since SQL promises no order between equal positions; the mutation
+  is to be played again on PostgreSQL in slice 13.
+
+### Limits
+
+- `LIMITE` R64: an end before the start is refused in Java only. The schema
+  checks each year, each month and the end month without a year, but never
+  compares the end with the start, so a direct SQL insertion can store such a
+  step.
+- `LIMITE` R70: a year refused because the end comes before the start would
+  not be detected if it were printed on the output. A valid year is too
+  common to be a witness, so only the texts hold one in that case. A year
+  added to the field name is seen by `HomeStepTest#rejectsEndBeforeStart`,
+  which compares the exact field.
+- `LIMITE` R77: the schema is a net, not the exact limit, as for R44: it
+  accepts texts of one UTF-16 unit per code point up to twice the Java limit.
+  The 32 characters of `step_type` are checked by `columnLengths`, but no
+  mutation targeted that case; the three other columns turned it red.
+- `LIMITE` R79: MH252 turns the 15 cases red because the type `CHECK` is
+  evaluated first. MH311 shows that the cases of another `CHECK`, the start
+  month, turn red for it alone; the other ones were not mutated one by one.
+  The reason for the defect of H2 belongs to ADR 0019, written by group 5.
+- `LIMITE` R82: as for R30, only the logs are covered. The exception of a
+  refusal keeps the database message, so the start of the value. No endpoint
+  writes a step in slice 11b; slice 11d must prove it on the HTTP response.
+- The 4 errors of MH284 are not counted by the crossing: those tests store a
+  step without a place, which the swap sends to the title column, so the
+  `NOT NULL` refuses the insertion before any assertion. Their assertions are
+  seen red by MH281, MH282, MH286 and MH288.
+- MH292 and MH293 add an exception that does not quote the value, as MH182
+  and MH183 do, so that only the targeted test turns red.
+- Tests green when written, against the skeleton or the code of the previous
+  commit, each with the mutations that turned it red:
+  - `HomeStepTest#keepsAbsentPlace` (1): MH210.
+  - `HomeStepTest#keepsAbsentDetail` (1): MH211.
+  - `HomeStepTest#acceptsMaxCodePoints` (3): MH216 to MH218.
+  - `HomeStepTest#acceptsYearBounds` (2): MH224, MH226, MH299.
+  - `HomeStepTest#acceptsMonthBounds` (4): MH230, MH232, MH249, MH301.
+  - `HomeStepTest#keepsAbsentDates` (3): MH235, MH249.
+  - `HomeStepTest#acceptsPositionZero` (1): MH238.
+  - `HomeStepTest#acceptsEndNotBeforeStart` (5): MH299 to MH303.
