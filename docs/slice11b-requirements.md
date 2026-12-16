@@ -1,9 +1,11 @@
 # Slice 11b requirements traceability
 
-Date: 2026-12-14
+Date: 2026-12-14, group 2 on 2026-12-16
 Slice: 11b (persistence of the home page content), group 0 (validation rules
-of the text, `ContentRules`, R1 to R11 below) and group 1 (the home profile,
-its table and its log guard, R12 to R28 in "Group 1" below)
+of the text, `ContentRules`, R1 to R11 below), group 1 (the home profile,
+its table and its log guard, R12 to R28 in "Group 1" below) and group 2 (the
+home bubbles, their table and the database refusals kept out of the logs, R29
+to R52 in "Group 2" below)
 
 ## Rule
 
@@ -65,7 +67,7 @@ existing test was changed.
 | R7 | A LinkedIn link has the host `linkedin.com` or `www.linkedin.com`, no explicit port (`linkedin_host`), a path `/in/` followed by a handle (`linkedin_path`), and at most 255 code points | `ContentRulesTest#acceptsLinkedInProfiles` (4), `#rejectsLinkedInOver255CodePoints`, `#rejectsOtherLinkedInHosts` (6), `#rejectsOtherLinkedInPaths` (6) | MH17, MH18 (maximum 254 and 256); MH39, MH40 (one host removed); MH41 (`endsWith("linkedin.com")`); MH42 (port accepted); MH43 (host compared with case); MH44 (`/in/` prefix removed); MH45 (empty handle accepted) | Proven, with the survivor MH46 |
 | R8 | A CV link is either a root-relative path made of ASCII letters, digits and `._~/-`, without `//` or `..` (`relative_path`), or an https URL under R6; at most 255 code points | `ContentRulesTest#acceptsCvLinks` (5), `#rejectsCvLinkOver255CodePoints`, `#rejectsUnsafeRelativePaths` (12), `#rejectsCvLinkWithoutSlashOrHttps` (3) | MH17, MH18; MH47 (`//` accepted); MH48 (`..` accepted); MH49 (character list removed); MH50 (relative branch removed); MH51 (https branch refused); MH52 (`~` removed); MH53 (digits removed); MH35 (CV without a host or opaque accepted) | Proven |
 | R9 | An e-mail has exactly one `@`, a local part of 1 to 64 characters among ASCII letters, digits and `._+-`, without a dot at its edges or two dots, a domain of ASCII letters, digits, dots and hyphens with at least one dot, no empty label and no hyphen at a label edge, and at most 254 code points (`email`, `too_long`) | `ContentRulesTest#acceptsSimpleEmails` (5), `#rejectsEmailOver254CodePoints`, `#rejectsMalformedEmails` (25) | MH19, MH20 (maximum 253 and 255); MH54 (no `@`: `StringIndexOutOfBoundsException`); MH56 (domain characters); MH57 (MH55 and MH56 together: two `@` accepted); MH58 to MH63 (local part rules); MH64 to MH68 (domain rules); MH69 to MH71 (allowed characters); MH72, MH73 (local part maximum 63 and 65) | Proven, with the survivor MH55 |
-| R10 | A violation carries the field and the rule; its message is `<field>: <code>`; the codes are a fixed contract, in this order: `missing`, `blank`, `too_long`, `line_break`, `carriage_return`, `control_character`, `format_character`, `lone_surrogate`, `line_separator`, `not_a_url`, `not_https`, `user_info`, `linkedin_host`, `linkedin_path`, `relative_path`, `email` | `ContentRulesTest#violationNamesFieldAndRule`, `#ruleCodesAreTheContract`; the field and rule checks of every refusal case | MH74 (message separator); MH75 (wrong field: 135 red); MH76 (wrong rule: 146 red); MH77 (one code renamed, artificial); MH78 (two rules swapped) | Proven |
+| R10 | A violation carries the field and the rule; its message is `<field>: <code>`; the codes are a fixed contract, in this order: `missing`, `blank`, `too_long`, `line_break`, `carriage_return`, `control_character`, `format_character`, `lone_surrogate`, `line_separator`, `not_a_url`, `not_https`, `user_info`, `linkedin_host`, `linkedin_path`, `relative_path`, `email`, then `out_of_range` and `duplicate`, added by group 2 (18 codes) | `ContentRulesTest#violationNamesFieldAndRule`, `#ruleCodesAreTheContract`; the field and rule checks of every refusal case | MH74 (message separator); MH75 (wrong field: 135 red); MH76 (wrong rule: 146 red); MH77 (one code renamed, artificial); MH78 (two rules swapped); MH155 (`email` and `out_of_range` swapped); MH190 (`out_of_range` and `duplicate` swapped) | Proven |
 | R11 | A refused value never leaves the rules: not in the message, `toString`, stack trace, cause or suppressed exceptions of the violation, nor in the output; no failure message shows it unmasked | `ContentRulesLeakTest#violationLeaksNothing` (14 cases, one per refusing rule) | MH79 (value in the message: masked `<witness>`, witness found in no report); MH80b (parser exception chained as the cause: masked message, witness 0); MH81 (parser exception added as suppressed); MH82 (value printed: masked failure message, the witness only in the `<system-out>` of the report and in the Maven log, by the mutation's own print); MH83b (the places to search emptied, artificial) | Proven |
 
 ## Mutations
@@ -288,3 +290,173 @@ existing test was changed.
   errors have no frame in a test method.
 - Tests green when written, each with the mutations that turned it red:
   `HomeProfileCheckSessionTest` (8 cases), MH129-session and MH130-session.
+
+## Group 2
+
+The rule above applies, with these differences. Each mutation ran only the
+test class that targets it, with `-Dtest`; MH133 and MH134 ran the two
+classes of R29 and R30, MH164 ran `HomeBubbleSchemaTest` and
+`HomeBubbleRefusalLoggingTest`, and MH186 ran `HomeBubblesTest` and
+`HomeBubblesLeakTest`. MH179 changes two files, both restored. MH192 and
+MH193 were added after a first crossing, which had left 5 assertions never
+red; they were played before MH186 to MH191 and MH194 to MH205.
+
+Group 2 has two leak witnesses, searched the same way as the others. The
+profile refused by the database starts with the marker `rq11brefusal`, the
+bubble tests share the marker `rq11bbubble`. They were found in no report and
+no log line, except for the mutations that write them on the output
+themselves: MH133, MH134 and MH185 (Hibernate logs the database message),
+MH181 and MH194 (the value printed). The failure messages mask them.
+
+The final crossing, over 208 runs (84 of group 0, 52 of group 1, 72 of group
+2), gives 70 assertions added by group 2: 70 seen red, 0 seen red by error
+only, 0 never red, 0 outside the rule. Over the whole slice, 154 assertions:
+146 seen red, the same 8 seen red by error only, 0 never red. The 10 errors
+not counted are still those of `MH129-full` and `MH130-full`.
+
+### Counts
+
+Backend, the 11 test classes added by group 2:
+
+| Class | `@Test` methods (grep) | `@ParameterizedTest` methods (grep) | `@RepeatedTest` methods (grep) | Executed cases (Maven) |
+| --- | --- | --- | --- | --- |
+| `HibernateErrorLoggingLevelGuardTest` | 1 | 0 | 0 | 1 |
+| `HomeProfileRefusalLoggingTest` | 2 | 0 | 0 | 2 |
+| `BubbleGroupTest` | 1 | 0 | 0 | 1 |
+| `HomeBubbleTest` | 14 | 1 | 0 | 16 |
+| `HomeBubbleLeakTest` | 0 | 4 | 0 | 16 |
+| `HomeBubbleRefusalLoggingTest` | 1 | 0 | 0 | 1 |
+| `HomeBubbleSchemaTest` | 8 | 5 | 0 | 26 |
+| `HomeBubbleCheckSessionTest` | 1 | 1 | 0 | 6 |
+| `HomeBubbleRepositoryTest` | 6 | 0 | 0 | 6 |
+| `HomeBubblesTest` | 9 | 0 | 0 | 9 |
+| `HomeBubblesLeakTest` | 4 | 0 | 0 | 4 |
+| Group 2 total | 47 | 11 | 0 | 88 |
+
+Whole backend suite (`./mvnw -o clean test`): `Tests run: 1052, Failures: 0,
+Errors: 0, Skipped: 0` followed by `BUILD SUCCESS`; 111 surefire reports
+holding 1052 `<testcase>` elements, none with a `<failure>` or an `<error>`.
+The group 2 delta is 88 cases over the group 1 total of 964 cases. One
+existing test was changed, `ContentRulesTest#ruleCodesAreTheContract`, which
+gained the codes `out_of_range` and `duplicate`; its class still runs 171
+cases.
+
+### Requirements and observed mutations
+
+| # | Requirement | Test | Mutation observed red | State |
+| --- | --- | --- | --- | --- |
+| R29 | `org.hibernate.orm.jdbc.error`, which writes the database message of every refusal at WARN, runs strictly above WARN in production | `HibernateErrorLoggingLevelGuardTest#productionKeepsTheSqlErrorLoggerAboveWarn` | MH133 (`WARN`); MH134 (setting removed: `INFO` inherited) | Proven |
+| R30 | A second profile refused by the database (`23505`, whose message quotes the stored row, e-mail included) puts nothing of it in the output of the production configuration | `HomeProfileRefusalLoggingTest#refusedSecondProfileIsNotLogged`, `#productionWarningsReachTheCapturedOutput` (control: a WARN line does reach the captured output) | MH133, MH134 (witness in the output, masked); MH135 (`pk_home_profile` removed: no refusal); MH136 (root logger at `ERROR`: control red) | Proven, with the limit R30 |
+| R31 | The group codes are a fixed contract, in this order: `QUALITY`, `LANGUAGE`, `FRAMEWORK`, `TOOL`, `OTHER_HOBBY` | `BubbleGroupTest#groupCodesAreTheContract` | MH153 (`MUSIC` added); MH154 (two codes swapped) | Proven |
+| R32 | A bubble without a group is refused (`missing`) | `HomeBubbleTest#rejectsMissingGroup` | MH137; MH150 | Proven |
+| R33 | The label is required, on one line: `missing`, `blank`, `line_break` | `HomeBubbleTest#rejectsMissingLabel`, `#rejectsBlankLabel`, `#rejectsLineBreakInLabel` | MH141 (label made optional: `NullPointerException`); MH143; MH140 (label made a text); MH151 | Proven |
+| R34 | The label holds at most 40 code points (`too_long` above) | `HomeBubbleTest#acceptsLabelOf40CodePoints`, `#acceptsLabelOf40Emojis`, `#rejectsLabelOf41CodePoints` | MH139 (maximum 39); MH138 (maximum 41); MH151 | Proven |
+| R35 | The stored label is stripped and composed to NFC | `HomeBubbleTest#stripsLabel`, `#composesLabelToNfc` | MH143 (stripping removed); MH142 (NFC removed) | Proven |
+| R36 | The label key is the normalized label in lower case, whatever the default locale, composed to NFC again | `HomeBubbleTest#labelKeyIsLowerCase`, `#labelKeyComesFromTheNormalizedLabel`, `#labelKeyIgnoresTheDefaultLocale`, `#labelKeyIsComposedAfterLowerCasing` (2) | MH145 (key equal to the label); MH177 (`labelKey()` returns the label); MH146 (key of the raw label); MH144 (`toLowerCase()` with the default locale); MH147 (NFC removed from the key) | Proven |
+| R37 | The position is zero or more (`out_of_range`) | `HomeBubbleTest#acceptsPositionZero`, `#rejectsNegativePosition` | MH149 (`<= 0`); MH148 (check removed); MH152 | Proven |
+| R38 | Each refusal names its own field: `bubble.group`, `bubble.label`, `bubble.position` | `HomeBubbleTest#rejectsMissingGroup`, `#rejectsMissingLabel`, `#rejectsBlankLabel`, `#rejectsLineBreakInLabel`, `#rejectsLabelOf41CodePoints`, `#rejectsNegativePosition` | MH150, MH151, MH152 (each field name changed) | Proven |
+| R39 | A refused bubble never leaks its label: not in the message, `toString`, stack trace, cause or suppressed exceptions of the violation, nor in the output; no failure message shows it unmasked | `HomeBubbleLeakTest#violationTextHoldsNothing` (4), `#violationHasNoCause` (4), `#violationSuppressesNothing` (4), `#outputHoldsNothing` (4) | MH180 (value in the message, masked); MH184 (places to search emptied, artificial); MH182 (cause added); MH183 (suppressed exception added); MH181 (value printed); MH192 (no violation: the 4 tests) | Proven |
+| R40 | A duplicate label refused by the database (`23505`, whose message quotes the group and the key) puts nothing of it in the output of the production configuration | `HomeBubbleRefusalLoggingTest#duplicateRefusedByTheDatabaseIsNotLogged` | MH185 (`WARN`: witness in the output, masked); MH164 (no refusal) | Proven, with the limit R30 |
+| R41 | `NULL` is refused in every column (`23502`) | `HomeBubbleSchemaTest#rejectsNullColumn` (5) | MH167 to MH170 (`NOT NULL` of the group, label, key and position removed); MH172 (id) | Proven |
+| R42 | The group `CHECK` accepts every Java constant and refuses an unknown, lower case or empty code (`23513`) | `HomeBubbleSchemaTest#acceptsEveryGroupCode` (5), `#rejectsUnknownGroupCode` (3) | MH156 (`OTHER_HOBBY` branch removed); MH158 (`ELSE FALSE` removed); MH159 (`CHECK` removed) | Proven |
+| R43 | The position `CHECK` accepts 0 and refuses a negative position (`23513`) | `HomeBubbleSchemaTest#acceptsPositionZero`, `#rejectsNegativePosition` | MH161 (`> 0`); MH160 (`CHECK` removed) | Proven |
+| R44 | The label and its key are `VARCHAR(80)`, twice the Java limit, and the group `VARCHAR(32)`; both text columns accept 40 astral code points, and the key accepts the lower case of 40 U+0130 | `HomeBubbleSchemaTest#columnLengths` (3), `#acceptsFortyEmojis` (2), `#acceptsKeyOfFortyDottedCapitalI` | MH162 (label `VARCHAR(40)`); MH163 (key `VARCHAR(40)`) | Proven, with the limit R44 |
+| R45 | The same key is refused twice in one group and accepted in two groups, whatever the case of the label; the same id is refused twice (`23505`) | `HomeBubbleSchemaTest#rejectsSameKeyInOneGroup`, `#rejectsCaseVariantInOneGroup`, `#acceptsSameLabelInTwoGroups`, `#acceptsCaseVariantInAnotherGroup`, `#rejectsDuplicateId` | MH164 (`UNIQUE` removed); MH165 (`UNIQUE (label_key)`); MH166 (`UNIQUE (bubble_group, label)`); MH171 (`pk_home_bubble` removed); MH172 | Proven |
+| R46 | The group `CHECK` stays valid once the session that created the table is closed | `HomeBubbleCheckSessionTest#groupCheckOutlivesTheCreatingSession` (5), `#unknownGroupIsStillRefused` | MH157 (`CHECK` written with `IN`: the 6 cases refused, `23514`) | Proven |
+| R47 | A JPA round trip gives back every field; each field is stored in its own column, and the group by its name | `HomeBubbleRepositoryTest#roundTripKeepsEveryField`, `#storesEachFieldInItsColumn`, `#storesGroupByName` | MH193 (`position()` returns 0); MH176 (label and key columns swapped); MH179 (`ORDINAL` in a `TINYINT` column: `3` instead of `TOOL`) | Proven |
+| R48 | The bubbles are read sorted by group code, position, then id | `HomeBubbleRepositoryTest#keepsGroupsTogether`, `#sortsByPosition`, `#breaksTiesById` | MH175 (group), MH174 (position), MH173 (id) removed from the sort | Proven |
+| R49 | Two bubbles of a list with the same group and the same label key are refused, wherever they stand, as `bubble.label`, `duplicate` | `HomeBubblesTest#rejectsSameLabelInOneGroup`, `#rejectsCaseVariantInOneGroup`, `#rejectsDuplicateSeparatedByAnotherBubble` | MH186 (refusal removed); MH188 (labels compared instead of keys); MH189 (field name changed); MH199 (only the previous bubble compared) | Proven, with the limit R49 |
+| R50 | Any other list is accepted: the same label in two groups, distinct labels in one group, one bubble, no bubble | `HomeBubblesTest#acceptsSameLabelInTwoGroups`, `#acceptsDistinctLabelsInOneGroup`, `#acceptsSingleBubble`, `#acceptsNoBubble` | MH187 (group not compared); MH198 (group alone compared); MH200 (condition inverted); MH201 (empty list refused) | Proven |
+| R51 | A null list or a null bubble is a programming error: `NullPointerException` from an explicit check, whose message is only the name `bubbles` or `bubble` | `HomeBubblesTest#failsOnNullList`, `#failsOnNullBubble` | MH202 (null list accepted); MH203 (null bubble skipped); MH204, MH205 (explicit check removed: the message of the JVM instead) | Proven |
+| R52 | A refused duplicate never leaks its label: same places as R39 | `HomeBubblesLeakTest#violationTextHoldsNothing`, `#violationHasNoCause`, `#violationSuppressesNothing`, `#outputHoldsNothing` | MH191 (value in the message, masked); MH197 (places to search emptied, artificial); MH195 (cause added); MH196 (suppressed exception added); MH194 (value printed); MH186 (no violation: the 4 tests) | Proven |
+
+### Mutations
+
+"Extra red" names a test turned red for the same cause as the targeted one,
+announced and accepted before the mutation was played.
+
+| # | Mutation | Verdict |
+| --- | --- | --- |
+| MH133, MH134 | SQL error logger at `WARN`, then its setting removed | red, as announced, failure messages masked |
+| MH135 | `pk_home_profile` removed | red, as announced |
+| MH136 | root logger at `ERROR` | red, as announced |
+| MH137 | group no longer required | red, as announced |
+| MH138, MH139 | label maximum 41, then 39 | red, as announced |
+| MH140, MH141 | label made a text, then optional | red, as announced |
+| MH142 | NFC removed from `ContentRules` | red, as announced |
+| MH143 | stripping removed from `ContentRules` | red, as announced; extra red `labelKeyComesFromTheNormalizedLabel` |
+| MH144 | `toLowerCase()` without `Locale.ROOT` | red, as announced |
+| MH145 | key equal to the label | red, as announced; extra red: the 3 other tests of the key |
+| MH146, MH147 | key of the raw label, then without NFC | red, as announced |
+| MH148, MH149 | Java position check removed, then `<= 0` | red, as announced |
+| MH150 to MH152 | field name of the group, label and position changed | red, as announced |
+| MH153, MH154 | group code added, two codes swapped | red, as announced |
+| MH155 | `email` and `out_of_range` swapped | red, as announced |
+| MH156 | one `WHEN` branch removed from the group `CHECK` | red, as announced |
+| MH157 | group `CHECK` written with `IN` | red on `HomeBubbleCheckSessionTest` alone, as announced |
+| MH158, MH159 | `ELSE FALSE`, then the whole group `CHECK` removed | red, as announced |
+| MH160, MH161 | position `CHECK` removed, then `> 0` | red, as announced |
+| MH162, MH163 | label, then key as `VARCHAR(40)` | red, as announced |
+| MH164 | `UNIQUE` removed | red, as announced, on both classes |
+| MH165, MH166 | `UNIQUE (label_key)`, then `UNIQUE (bubble_group, label)` | red, as announced |
+| MH167 to MH170 | `NOT NULL` of the group, label, key and position removed | red, as announced (group: `23513` from its `CHECK` instead of `23502`) |
+| MH171 | `pk_home_bubble` removed | red, as announced |
+| MH172 | `pk_home_bubble` and `IDENTITY` removed | red, as announced; extra red `rejectsDuplicateId` |
+| MH173 to MH175 | id, position, then group removed from the sort, through an added `@Query` | red, as announced |
+| MH176 | label and key columns swapped | red, as announced |
+| MH177 | `labelKey()` returns the label | red, as announced; extra red: the 3 other tests of the key |
+| MH178 | group as `ORDINAL` | context refused at startup by `ddl-auto=validate`, excluded from the crossing |
+| MH179 | group as `ORDINAL` in a `TINYINT` column, group `CHECK` removed | red, as announced; extra red `storesEachFieldInItsColumn` |
+| MH180, MH181 | value in the message, value printed | red, as announced, failure messages masked |
+| MH182, MH183 | cause, then suppressed exception added, without the value | red, as announced |
+| MH184 | places to search emptied, with blank lines (artificial) | red, as announced |
+| MH185 | SQL error logger at `WARN`, on the bubble duplicate | red, as announced, failure message masked |
+| MH186 | duplicate refusal removed | red, as announced, on both classes |
+| MH187, MH188 | group not compared, label compared instead of the key | red, as announced |
+| MH189 | field name of the duplicate changed | red, as announced |
+| MH190 | `out_of_range` and `duplicate` swapped | red, as announced |
+| MH191 | value in the message of the duplicate | red, as announced, failure message masked |
+| MH192 | MH148 replayed on `HomeBubbleLeakTest` | red, as announced |
+| MH193 | `position()` returns 0 | red, as announced |
+| MH194 | value of the duplicate printed | red, as announced, failure message masked |
+| MH195, MH196 | cause, then suppressed exception added to the duplicate, without the value | red, as announced |
+| MH197 | places to search emptied, with blank lines (artificial) | red, as announced |
+| MH198, MH199 | group alone compared, only the previous bubble compared | red, as announced |
+| MH200 | duplicate condition inverted | red, as announced |
+| MH201 | empty list refused | red, as announced |
+| MH202, MH203 | null list accepted, null bubble skipped | red, as announced |
+| MH204, MH205 | `Objects.requireNonNull` removed for the list, then for the bubble | red, as announced |
+
+No mutation of group 2 survived.
+
+### Limits
+
+- `LIMITE` R30: only the logs are covered. The exception of a refusal
+  (`DataIntegrityViolationException` and its cause) keeps the database
+  message, so the value: whoever handles it must neither log it nor return
+  it. No endpoint writes the home content in slice 11b; slice 11d must prove
+  it on the real output and the HTTP response.
+- `LIMITE` R44: the schema is a net, not the exact limit. It accepts a label
+  of 41 to 80 code points of one UTF-16 unit each, which Java refuses.
+- `LIMITE` R49: `HomeBubbles.requireDistinct` has no caller in production
+  code before the initial data of group 5, and its violation does not say
+  which bubble is the duplicate. The `UNIQUE` constraint stays the last
+  guard.
+- MH178 is excluded from the crossing, like MH122: the context stops before
+  any test method (`Schema validation: wrong column type encountered in
+  column [bubble_group] in table [home_bubble]`), so its 6 errors have no
+  frame in a test method.
+- MH182, MH183, MH195 and MH196 add an exception that does not quote the
+  value, so that only the targeted test turns red: the stack trace, searched
+  by another test, prints the causes and the suppressed exceptions.
+- Tests green when written, against the skeletons, each with the mutations
+  that turned it red:
+  - `HomeProfileRefusalLoggingTest#productionWarningsReachTheCapturedOutput`
+    (1): MH136.
+  - `HomeBubbleTest#acceptsLabelOf40CodePoints` and
+    `#acceptsLabelOf40Emojis` (2): MH139.
+  - `HomeBubbleTest#acceptsPositionZero` (1): MH149.
+  - `HomeBubblesTest#acceptsSameLabelInTwoGroups` (1): MH187, MH200.
+  - `HomeBubblesTest#acceptsDistinctLabelsInOneGroup` (1): MH198, MH200.
+  - `HomeBubblesTest#acceptsSingleBubble` (1): MH200.
+  - `HomeBubblesTest#acceptsNoBubble` (1): MH201.
