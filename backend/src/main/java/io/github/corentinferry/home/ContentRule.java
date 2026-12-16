@@ -23,7 +23,8 @@ public enum ContentRule {
 	LINKEDIN_HOST,
 	LINKEDIN_PATH,
 	RELATIVE_PATH,
-	EMAIL;
+	EMAIL,
+	OUT_OF_RANGE;
 
 	public String code() {
 		return name().toLowerCase(Locale.ROOT);

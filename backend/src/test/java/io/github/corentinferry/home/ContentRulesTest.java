@@ -549,7 +549,8 @@ class ContentRulesTest {
 				"linkedin_host",
 				"linkedin_path",
 				"relative_path",
-				"email"), codes);
+				"email",
+				"out_of_range"), codes);
 	}
 
 	private static Stream<Arguments> inLineAndText(Named<?>... values) {
