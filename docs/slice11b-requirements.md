@@ -1,13 +1,14 @@
 # Slice 11b requirements traceability
 
-Date: 2026-12-14, groups 2 to 4 on 2026-12-16
+Date: 2026-12-14, groups 2 to 4 on 2026-12-16, group 5 on 2026-12-17
 Slice: 11b (persistence of the home page content), group 0 (validation rules
 of the text, `ContentRules`, R1 to R11 below), group 1 (the home profile,
 its table and its log guard, R12 to R28 in "Group 1" below), group 2 (the
 home bubbles, their table and the database refusals kept out of the logs, R29
 to R52 in "Group 2" below), group 3 (the steps of the timeline and their
-table, R53 to R82 in "Group 3" below) and group 4 (the main hobbies and their
-table, R83 to R98 in "Group 4" below)
+table, R53 to R82 in "Group 3" below), group 4 (the main hobbies and their
+table, R83 to R98 in "Group 4" below) and group 5 (the initial content and the
+first filling of an empty database, R99 to R117 in "Group 5" below)
 
 ## Rule
 
@@ -230,7 +231,7 @@ existing test was changed.
 | R24 | `NULL` is refused in the 7 required columns (`23502`) and accepted in the 4 optional ones | `HomeProfileSchemaTest#rejectsNullRequiredColumn` (7), `#acceptsNullOptionalColumn` (4) | MH120 (`NOT NULL` of title removed); MH121 (note made `NOT NULL`) | Proven |
 | R25 | Each text column is `VARCHAR` of twice the Java limit, written as a literal (160, 160, 240, 4000, 508, 510, 510, 400), and the code columns are `VARCHAR(32)` | `HomeProfileSchemaTest#columnLengthsAreTwiceTheJavaLimits` (10) | MH117 (161); MH118 (4001); MH119 (80) | Proven |
 | R26 | Each text column accepts its limit in astral code points (2n UTF-16 units) by JDBC | `HomeProfileSchemaTest#acceptsLimitInAstralCodePoints` (8) | MH119 (location `VARCHAR(80)`) | Proven |
-| R27 | `org.hibernate.orm.jdbc.bind` and `org.hibernate.orm.jdbc.extract`, which write every bound and read value at TRACE, run strictly above TRACE in production | `HibernateValueLoggingLevelGuardTest#productionKeepsValueLoggersAboveTrace` (2) | MH127 (`bind` at TRACE); MH128 (`extract` at TRACE) | Proven |
+| R27 | `org.hibernate.orm.jdbc.bind` and `org.hibernate.orm.jdbc.extract`, which write every bound and read value at TRACE, run strictly above TRACE in production | `HibernateValueLoggingLevelGuardTest#productionKeepsValueLoggersAboveTrace` (2) | MH127 (`bind` at TRACE); MH128 (`extract` at TRACE); replaced by MH354 and MH355 in group 5, since the line of the assertion changed: the reports of MH127 and MH128 are excluded from the crossing | Proven |
 | R28 | The `CHECK` constraints of `home_profile` stay valid once the session that created the table is closed | `HomeProfileCheckSessionTest#statusCheckOutlivesTheCreatingSession` (5), `#availabilityCheckOutlivesTheCreatingSession` (3) | MH129-session, MH130-session (`CHECK` written with `IN`: the 8 cases refused, `23514`) | Proven |
 
 ### Mutations
@@ -791,3 +792,235 @@ the previous groups was changed, and no rule code was added: R10 still holds
   that turned it red:
   - `HomeHobbyTest#acceptsMaxCodePoints` (2): MH316, MH321.
   - `HomeHobbyTest#acceptsPositionZero` (1): MH324.
+
+## Group 5
+
+The rule above applies, with these differences. Each mutation ran only the
+test classes that target it, with `-Dtest`: MH354 to MH357 the guard of R27,
+MH358 to MH416 `HomeSeedReaderTest` and `HomeSeedReaderLeakTest`, MH417 to
+MH424 `HomeInitialContentFileTest`, MH425 to MH461 the five classes of the
+filling, except MH431, which ran `HomeProfileRefusalLoggingTest`. MH413,
+MH414, MH427 and MH431 change a file under `src/test`, restored like the
+others. 108 mutations were played: 105 red, 3 survivors (MH357, MH428 and
+MH446). Two of the 105, MH430 and MH431, are red by an error only.
+
+The group 5 tests share two leak witnesses, searched the same way as the
+others: a text that starts with the marker `rq11bseed`, and the number
+736451928 where the file must hold a text. They were found in no report and no
+log line, except for the seven mutations that let a value out themselves:
+MH412, MH450, MH452 and MH455 to MH458. The failure messages mask them.
+
+The guard of R27 was corrected first: it read a missing level, not an
+inherited one, so its failure message said `null` for a logger that inherits
+`TRACE` from its parent. It now reads the effective level. Its assertion
+moved from line 66 to line 56, so the three runs on the old line are excluded
+from the crossing and were played again: MH127 as MH354, MH128 as MH355 and
+MH356-old as MH356. These are the current proof of R27.
+
+Before the crossing, the attribution of a red was corrected: a failure message
+that quotes a stack trace was read as the trace itself. 14 reds of MH409 and
+MH411 moved from line 54 to line 62 of `HomeSeedReaderLeakTest`; no other
+attribution changed.
+
+The final crossing, over 462 runs, gives 85 assertions added by group 5: 85
+seen red, 0 seen red by error only, 0 never red, 0 outside the rule. Over the
+whole slice, 334 assertions: 326 seen red, the same 8 seen red by error only,
+0 never red.
+
+| Group | Runs | Assertions | Seen red | By error only | Never red | Errors not counted |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0 | 84 | 48 | 41 | 7 | 0 | 0 |
+| 1 | 50 | 36 | 35 | 1 | 0 | 10 |
+| 2 | 72 | 70 | 70 | 0 | 0 | 0 |
+| 3 | 107 | 61 | 61 | 0 | 0 | 4 |
+| 4 | 41 | 34 | 34 | 0 | 0 | 0 |
+| 5 | 108 | 85 | 85 | 0 | 0 | 2 |
+| Total | 462 | 334 | 326 | 8 | 0 | 16 |
+
+Group 1 has 50 runs instead of 52, without MH127 and MH128. The assertion of
+R27 still counts in group 1, and its current reds come from group 5. The 16
+errors not counted are the 14 of the previous groups, MH430 and MH431.
+
+### Counts
+
+Backend, the 8 test classes added by group 5:
+
+| Class | `@Test` methods (grep) | `@ParameterizedTest` methods (grep) | `@RepeatedTest` methods (grep) | Executed cases (Maven) |
+| --- | --- | --- | --- | --- |
+| `HomeSeedReaderTest` | 19 | 11 | 0 | 63 |
+| `HomeSeedReaderLeakTest` | 1 | 4 | 0 | 41 |
+| `HomeInitialContentFileTest` | 3 | 1 | 0 | 8 |
+| `HomeSeederFillingTest` | 4 | 0 | 0 | 4 |
+| `HomeSeedProductionDefaultTest` | 1 | 0 | 0 | 1 |
+| `HomeSeederTest` | 9 | 1 | 0 | 12 |
+| `HomeSeederCommitRefusalTest` | 4 | 0 | 0 | 4 |
+| `HomeSeederOutputTest` | 5 | 0 | 0 | 5 |
+| Group 5 total | 46 | 17 | 0 | 138 |
+
+Whole backend suite (`./mvnw -o clean test -DtrimStackTrace=false`): `Tests
+run: 1390, Failures: 0, Errors: 0, Skipped: 0` followed by `BUILD SUCCESS`;
+132 surefire reports holding 1390 `<testcase>` elements, none with a
+`<failure>` or an `<error>`.
+The group 5 delta is 138 cases over the group 4 total of 1252 cases. One test
+of the previous groups was changed,
+`HibernateValueLoggingLevelGuardTest#productionKeepsValueLoggersAboveTrace`,
+as said above; its class still runs 2 cases. The shared startup
+`ProductionContext` now disables the filling, since the tests that use it
+insert their own rows. No rule code was added: R10 still holds 19 codes.
+
+### Requirements and observed mutations
+
+| # | Requirement | Test | Mutation observed red | State |
+| --- | --- | --- | --- | --- |
+| R99 | Every field of the file reaches its own place, the type of each step included | `HomeSeedReaderTest#readsEveryProfileField`, `#readsEveryStepField`, `#readsStepTypes`, `#readsEveryHobbyField` | MH395, MH396 (two profile fields swapped); MH397, MH398 (two step fields swapped); MH399 (hobby fields swapped); MH415 (type always `EDUCATION`) | Proven |
+| R100 | The positions follow the order of the file, and start again at 0 in each bubble group | `HomeSeedReaderTest#numbersBubblesWithinTheirGroup`, `#numbersStepsInOrder`, `#numbersHobbiesInOrder` | MH400 (position plus 1: the 3 tests); MH401 (bubble positions not reset) | Proven |
+| R101 | An optional field, absent or `null`, stays absent; an empty list is accepted | `HomeSeedReaderTest#keepsAbsentProfileOptionals`, `#keepsAbsentStepOptionals`, `#readsNullOptionalAsAbsent` (3), `#acceptsEmptyList` (3) | MH402 to MH404 (absent value replaced); MH405 (an empty group stops the reading); MH406 (empty list refused) | Proven |
+| R102 | A section, a bubble group or a list element that is absent or `null` is refused, and named | `HomeSeedReaderTest#rejectsMissingSection` (4), `#rejectsNullSection`, `#rejectsMissingGroup` (5), `#rejectsNullElement` (3) | MH380 to MH383 (check of each section removed); MH384 (absent group read as empty); MH385 to MH387 (check of each kind of element removed) | Proven |
+| R103 | An unknown field or bubble group is refused, and a group key is never converted: neither `tool` nor the index `0` | `HomeSeedReaderTest#rejectsUnknownField` (4), `#rejectsUnknownGroup`, `#rejectsGroupKeyConversion` (2) | MH359 (unknown fields accepted); MH369 (unknown codes read as `null`); MH370 (key `tool`: case ignored); MH371 (key `0`: index accepted) | Proven |
+| R104 | A key written twice is refused: section, profile field, bubble group | `HomeSeedReaderTest#rejectsDuplicateKey` (3) | MH358 (detection removed) | Proven |
+| R105 | A value of another type or shape is refused, never converted | `HomeSeedReaderTest#rejectsConversion` (8), `#rejectsWrongShape` (4) | MH360 to MH368 (each conversion allowed); MH369, MH370 (unknown code, then lower case code); MH372, MH373 (text for a list, then list for a text) | Proven |
+| R106 | A malformed file is refused, with the line and column of the error: truncated, followed by text, empty, or not in UTF-8; a `null` document and a file that cannot be read too | `HomeSeedReaderTest#rejectsTruncatedDocument`, `#rejectsTrailingText`, `#rejectsEmptyFile`, `#rejectsWrongEncoding`, `#rejectsNullDocument`, `#rejectsMissingFile` | MH374 to MH379 (one for each case); MH388 (line plus 1: the 26 refusals of the JSON); MH389 (negative column: 25 of them) | Proven, with the limits R106 |
+| R107 | A value that breaks a content rule is refused, with its place, its field and its rule; an empty text in an optional field is a broken rule, not an absent value | `HomeSeedReaderTest#rejectsBrokenRule` (5), `#rejectsEmptyTextInOptionalField` | MH390 (violation rethrown without its place); MH391 to MH393 (place changed) | Proven |
+| R108 | Two bubbles with the same label key in a group are refused before the database | `HomeSeedReaderTest#rejectsDuplicateBubble` | MH394 (check removed) | Proven |
+| R109 | A refusal of the reader never leaks a value: not in the message, `toString`, stack trace, cause or suppressed exceptions, nor in the output; a refusal has no cause at all, not even for a file that is not found | `HomeSeedReaderLeakTest#exceptionTextHoldsNothing` (10), `#exceptionHasNoCause` (10), `#exceptionSuppressesNothing` (10), `#outputHoldsNothing` (10), `#missingFileHasNoCause` | MH408 (message of Jackson added, masked); MH409, MH410 (cause kept: Jackson, then the rule); MH411 (suppressed exception added); MH412 (message printed); MH413 (places to search emptied, artificial); MH416 (cause kept for the missing file) | Proven |
+| R110 | The initial content shipped with the application is accepted by the reader, and none of its lists is empty | `HomeInitialContentFileTest#isAccepted`, `#holdsBubblesInEveryGroup` (5), `#holdsSteps`, `#holdsMainHobbies` | MH424 (invalid e-mail: the 8 cases); MH417 to MH421 (each group emptied); MH422 (steps); MH423 (main hobbies) | Proven |
+| R111 | A startup on an empty database saves the whole content, each value in its column; in production it does so by default, with the shipped file | `HomeSeederFillingTest#savesTheProfile`, `#savesTheBubbles`, `#savesTheSteps`, `#savesTheMainHobbies`, `HomeSeedProductionDefaultTest#productionFillsAnEmptyDatabase` | MH442 to MH445 (each save removed); MH429 (setting removed from `application.yml`); MH430 (missing file, by error) | Proven, with the limit R111 |
+| R112 | When the profile is there, nothing is added, completed nor overwritten, and the file is not read | `HomeSeederTest#keepsTheContentOfALaterStartup`, `#fillsNothingNextToAProfile`, `#doesNotReadTheFileNextToAProfile` | MH432 (guard removed); MH433 (guard on the profile and the bubbles); MH434 (file read before the guard); MH435 (profile written again); MH436 (empty list completed) | Proven |
+| R113 | Nothing is filled when the setting is `false`, under the test profile, or without the setting | `HomeSeederTest#fillsNothingWhenDisabled`, `#fillsNothingUnderTheTestProfile`, `#fillsNothingWithoutTheSetting` | MH425 (condition removed: the 3 tests); MH427 (setting removed from the test profile); MH426 (filled when the setting is absent) | Proven, with the limit R113 |
+| R114 | Rows without a profile stop the startup, and stay as they are | `HomeSeederTest#refusesRowsWithoutAProfile` (3) | MH437 (guard removed); MH438 to MH440 (bubbles, steps, hobbies not counted); MH441 (taken for a content already present) | Proven |
+| R115 | A refusal of the database leaves nothing saved and stops the startup, with the SQLState only, or `unknown` without one; a refusal at the commit of the transaction too | `HomeSeederTest#leavesNothingWhenTheDatabaseRefusesARow`, `HomeSeederCommitRefusalTest#keepsOnlyTheSqlState`, `#saysUnknownWithoutAnSqlException` | MH447 (no transaction); MH448 (refusal ignored); MH450 (exception of the database rethrown); MH451 (first exception only); MH452 (message instead of the SQLState); MH453 (`unknown` removed); MH454 (refusal at commit not caught) | Proven |
+| R116 | A file that is missing or invalid stops the startup, and nothing is saved | `HomeSeederTest#refusesToStartWithoutTheFile`, `#refusesToStartOnABrokenRule` | MH449 (refusal ignored) | Proven |
+| R117 | The output of a real startup says what was done, and how many rows were saved, only once they are committed; it never holds a value, whether saved, refused by the database or refused by the parser, and the refusal has no cause | `HomeSeederOutputTest#logsTheNumberOfSavedRows`, `#logsThatTheContentIsAlreadyPresent`, `#savedValuesAreNotLogged`, `#valueRefusedByTheDatabaseIsNotLogged`, `#valueRefusedByTheParserIsNotLogged`, `HomeSeederCommitRefusalTest#chainsNoCause`, `#logsTheInsertionOnlyOnceCommitted` | MH459 (log line removed); MH460 (two numbers swapped); MH461 (logged before the commit); MH457 (e-mail logged); MH455, MH456 (cause kept: database, then Jackson); MH458 (SQL error logger at `WARN`) | Proven, with the limit R117 |
+
+### Mutations
+
+"Extra red" has the same meaning as in group 2.
+
+| # | Mutation | Verdict |
+| --- | --- | --- |
+| MH354, MH355 | `bind`, then `extract` at `TRACE`, on the corrected guard | red, as announced: one case each |
+| MH356 | both settings removed and their parent logger at `TRACE` | red, as announced: the 2 cases, level `TRACE` named |
+| MH357 | both settings removed | **survived**, wanted |
+| MH358 | detection of duplicate keys removed | red, as announced: 7 cases |
+| MH359 | unknown fields accepted | red, as announced: 8 cases |
+| MH360, MH361 | number accepted for a code, then decimal for an integer | red, as announced |
+| MH362 | texts converted to integers, digits and empty text | red, as announced: 2 cases |
+| MH363, MH364 | digits in a text only, then empty text only | red, as announced |
+| MH365 | any text accepted for an integer (artificial) | red, as announced: 6 cases |
+| MH366 to MH368 | integer, decimal, then boolean accepted for a text | red, as announced (5, 1 and 1 cases) |
+| MH369 | unknown codes read as `null` | red, as announced: 9 cases |
+| MH370, MH371 | case of the codes ignored, then index accepted as a group key | red, as announced (2 and 1 cases) |
+| MH372, MH373 | single value accepted as a list, then list of one element as a text | red, as announced |
+| MH374 | text accepted after the document | red, as announced: 5 cases |
+| MH375 | end of the file too early ignored (artificial) | red, as announced |
+| MH376, MH377 | empty file read as `null`, then check of the `null` document removed | red, as announced |
+| MH378 | another exception for an unreadable file | red, as announced: 2 cases |
+| MH379 | bytes decoded in a lenient UTF-8 | red, as announced |
+| MH380 to MH383 | check of the profile, bubbles, steps and main hobbies removed | red, as announced (2, 1, 1 and 1 cases) |
+| MH384 | absent group read as empty | red, as announced: 5 cases |
+| MH385 to MH387 | `null` step, hobby, then bubble not refused as missing | red, as announced |
+| MH388, MH389 | line plus 1, then negative column | red, as announced: 26, then 25 cases |
+| MH390 | rule violation rethrown as it is | red, as announced: 16 cases |
+| MH391 to MH393 | place changed: `profile`, index plus 1, group name removed | red, as announced (1, 8 and 7 cases) |
+| MH394 | check of the duplicate bubbles removed | red, as announced: 5 cases |
+| MH395, MH396 | title and location, then availability note and work rhythm swapped | red, as announced |
+| MH397, MH398 | place and detail, then start and end months swapped | red, as announced (3 and 2 cases) |
+| MH399 | title and description of the hobby swapped | red, as announced: 3 cases |
+| MH400, MH401 | position plus 1, then bubble positions not reset | red, as announced (3 and 1 cases) |
+| MH402 to MH404 | absent `cvLink`, step place, then start month replaced | red, as announced: 2 cases each |
+| MH405, MH406 | empty group stops the reading, then empty list refused | red, as announced (1 and 3 cases) |
+| MH407 | start and end years swapped | red, as announced: 18 cases, most of them by a refusal of the swapped dates |
+| MH408 | message of Jackson added to the refusal | red, as announced, failure messages masked: 33 cases |
+| MH409, MH410 | cause kept: Jackson, then the rule violation | red, as announced, failure messages masked (15 and 2 cases) |
+| MH411 | exception of Jackson added as suppressed | red, as announced, failure messages masked: 15 cases |
+| MH412 | message of Jackson printed | red, as announced, failure messages masked: 7 cases |
+| MH413 | places to search emptied, with blank lines (artificial) | red, as announced: 10 cases |
+| MH414 | a value renamed in the fake content of the tests | red, as announced: 15 cases, so an edit that finds nothing never passes |
+| MH415 | step type always `EDUCATION` | red, as announced |
+| MH416 | cause kept for the missing file | red, as announced |
+| MH417 to MH421 | each bubble group emptied in the shipped file | red, as announced: one case each |
+| MH422, MH423 | steps, then main hobbies emptied in the shipped file | red, as announced |
+| MH424 | invalid e-mail in the shipped file | red, as announced: the 8 cases |
+| MH425 | condition on the setting removed | red, as announced: 3 cases |
+| MH426 | filled when the setting is absent | red, as announced |
+| MH427 | setting removed from the test profile | red, as announced |
+| MH428 | `havingValue` removed from the condition | **survived**, as announced |
+| MH429 | setting removed from `application.yml` | red, as announced |
+| MH430 | missing file named in `application.yml` | red by error, as announced: the startup is refused |
+| MH431 | filling no longer disabled in `ProductionContext` | red by error, as announced: the profile of `refusedSecondProfileIsNotLogged` meets the one of the shipped file |
+| MH432, MH433 | profile guard removed, then also asking for bubbles | red, as announced (4 and 3 cases) |
+| MH434 | file read before the profile guard | red, as announced |
+| MH435, MH436 | profile written again, then empty hobbies completed | red, as announced (2 and 3 cases) |
+| MH437 | guard of the rows without a profile removed | red, as announced: 3 cases |
+| MH438 to MH440 | bubbles, steps, then hobbies left out of that guard | red, as announced: one case each |
+| MH441 | rows without a profile taken for a content already present | red, as announced: 3 cases |
+| MH442 to MH444 | profile, bubbles, then steps not saved | red, as announced: 4 cases each |
+| MH445 | main hobbies not saved | red, as announced: 5 cases |
+| MH446 | `save` instead of `saveAndFlush` for the profile | **survived**, as announced |
+| MH447 | no transaction | red, as announced: 6 cases |
+| MH448, MH449 | refusal of the database, then of the file ignored | red, as announced (5 and 6 cases) |
+| MH450 | exception of the database rethrown as it is | red, as announced, failure message masked: 5 cases |
+| MH451 | SQLState looked for in the first exception only | red, as announced: 3 cases |
+| MH452 | message of the database instead of the SQLState | red, as announced, failure message masked: 3 cases |
+| MH453 | `unknown` replaced by an empty text | red, as announced |
+| MH454 | refusal at commit not caught | red, as announced: 3 cases |
+| MH455, MH456 | cause kept: database, then Jackson | red, as announced, failure messages masked (2 and 1 cases) |
+| MH457 | e-mail logged | red, as announced, failure message masked |
+| MH458 | SQL error logger at `WARN` | red, as announced, failure message masked |
+| MH459 | log line removed | red, as announced: 3 cases |
+| MH460 | numbers of bubbles and steps swapped in the log line | red, as announced |
+| MH461 | logged before the commit | red, as announced |
+
+### Survivors
+
+- MH357 is wanted, not a gap: without their settings, both loggers inherit
+  `INFO`. The guard of R27 checks the effective level, inherited levels
+  included. The settings stay in `application.yml` as a statement of intent.
+- MH428 is equivalent for the values in use: without `havingValue`, any value
+  other than `false` enables the filling, and an absent setting still disables
+  it. The setting is written by the administrator only.
+- MH446 is equivalent: `save` only delays the insertion of the profile to the
+  end of the transaction. The rows saved, or undone, are the same.
+
+### Limits
+
+- `LIMITE` R106: an error of Jackson without a position normally gives `line
+  -1, column -1`. A `null` position, so a `NullPointerException`, stays
+  possible in theory; no known case causes it. The startup would still fail,
+  and the message of that exception holds no value of the file. No defensive
+  code was written, since no test could prove it.
+- `LIMITE` R106: Jackson 3.1.5 reports column 0 for an empty file, and the
+  test expects exactly that. Another version of Jackson may turn it red
+  without any defect in the reader. It is also why MH389 leaves that case
+  green.
+- `LIMITE` R111: the web server already listens when the filling runs, since
+  it is an `ApplicationRunner`. For a short time, a request could find empty
+  tables, and a refused filling stops a server that had started to answer. No
+  endpoint reads the content in slice 11b; this is to be reviewed in slice
+  11c.
+- `LIMITE` R113: `HomeSeederTest#fillsNothingWhenDisabled` was never seen red
+  alone. Only MH425 turns it red, with the two other tests of R113.
+- `LIMITE` R117: when the rollback fails after a refusal, Spring logs the
+  original exception at `ERROR`, with the message of the database, so maybe a
+  refused value. Read in the code of `TransactionTemplate`; no test covers it.
+- `LIMITE` R30, seen with MH431: in the message of a primary key violation, H2
+  quotes the whole stored row of the profile, here the content shipped with
+  the application. It was seen only in the exception received by the test,
+  never in the output of the application. Slice 11d, which writes the profile,
+  must prove that the HTTP response holds nothing of it.
+- MH365, MH375 and MH413 are artificial: no option of Jackson accepts a word
+  for an integer or a truncated document, and MH413 changes the test itself.
+- The refusal at commit is proven with a fake transaction manager: the schema
+  has no constraint checked at commit, so no real startup gets there.
+- Tests green when written, since the code was already there or had nothing to
+  fill, each with the mutations that turned it red:
+  - `HomeSeedReaderTest#rejectsWrongEncoding` (1): MH379, MH388, MH389, MH408.
+  - `HomeSeedReaderTest#readsStepTypes` (1): MH407, MH415.
+  - `HomeSeedReaderLeakTest#missingFileHasNoCause` (1): MH378, MH416.
+  - `HomeSeederTest#fillsNothingNextToAProfile` (1): MH432, MH433, MH436.
+  - `HomeSeederTest#doesNotReadTheFileNextToAProfile` (1): MH432 to MH436.
+  - `HomeSeederTest#fillsNothingWhenDisabled` (1): MH425.
+  - `HomeSeederTest#fillsNothingUnderTheTestProfile` (1): MH425, MH427.
+  - `HomeSeederTest#fillsNothingWithoutTheSetting` (1): MH425, MH426.
+  - `HomeSeederCommitRefusalTest` (4): MH447, MH448, MH450 to MH455, MH459,
+    MH461.
