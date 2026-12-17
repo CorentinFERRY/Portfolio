@@ -59,6 +59,13 @@ class HomeSeedReaderTest {
 	}
 
 	@Test
+	void readsStepTypes() {
+		List<HomeStep> steps = accepted(UnaryOperator.identity()).steps();
+
+		assertEquals(List.of(StepType.EDUCATION, StepType.EXPERIENCE), steps.stream().map(HomeStep::type).toList());
+	}
+
+	@Test
 	void readsEveryHobbyField() {
 		HomeHobby hobby = accepted(UnaryOperator.identity()).hobbies().get(0);
 

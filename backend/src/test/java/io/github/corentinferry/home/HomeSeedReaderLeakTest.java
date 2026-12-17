@@ -8,12 +8,14 @@ import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 
 import static io.github.corentinferry.home.SeedJson.replacing;
@@ -89,6 +91,14 @@ class HomeSeedReaderLeakTest {
 				() -> "captured output holds a part of the witness: " + masked(output.getAll()));
 	}
 
+	/** This cause would hold the path of the file only, but a refusal has no cause, whatever its origin. */
+	@Test
+	void missingFileHasNoCause() {
+		HomeSeedException refused = refusalOf(new ClassPathResource("home/absent.json"));
+
+		assertTrue(refused.getCause() == null, () -> "cause: " + masked(FailureChains.causeChain(refused.getCause())));
+	}
+
 	static Stream<Arguments> refusals() {
 		return Stream.of(
 				refusal("text too long", replacing("\"Fake step A\"", quoted(WITNESS.repeat(8)))),
@@ -114,7 +124,10 @@ class HomeSeedReaderLeakTest {
 	}
 
 	private HomeSeedException refusalOf(UnaryOperator<String> edit) {
-		Resource file = SeedJson.edited(edit);
+		return refusalOf(SeedJson.edited(edit));
+	}
+
+	private HomeSeedException refusalOf(Resource file) {
 		try {
 			reader.read(file);
 		}
