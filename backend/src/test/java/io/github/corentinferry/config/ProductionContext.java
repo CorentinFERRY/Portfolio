@@ -13,6 +13,9 @@ import org.springframework.context.ConfigurableApplicationContext;
  * in-memory database instead of the local file. Starting a context applies
  * its logging levels again, so the levels are those of application.yml even
  * when another test of the same JVM changed them.
+ *
+ * <p>The initial home content is not saved: the home tests insert their own
+ * rows. HomeSeedProductionDefaultTest covers the startup that saves it.
  */
 public final class ProductionContext {
 
@@ -25,6 +28,7 @@ public final class ProductionContext {
 				"--server.port=0",
 				"--spring.main.banner-mode=off",
 				"--spring.datasource.url=jdbc:h2:mem:" + database,
+				"--portfolio.home.seed.enabled=false",
 				"--github.token=test-token",
 				"--github.owner=testowner",
 				"--portfolio.auth.admin-username=admin",

@@ -8,6 +8,7 @@ import java.util.function.BiFunction;
 import java.util.function.Supplier;
 
 import org.springframework.core.io.Resource;
+import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.StreamReadFeature;
 import tools.jackson.core.TokenStreamLocation;
@@ -31,6 +32,7 @@ import tools.jackson.databind.type.LogicalType;
  * <p>A refusal is a {@link HomeSeedException} without a cause. The exceptions
  * of Jackson are dropped, never chained: their messages quote the content.
  */
+@Component
 public class HomeSeedReader {
 
 	private static final JsonMapper STRICT_MAPPER = JsonMapper.builder()
