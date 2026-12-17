@@ -1,0 +1,91 @@
+{
+  "profile": {
+    "status": "SEEKING_APPRENTICESHIP",
+    "availability": "AVAILABLE_NOW",
+    "location": "Annecy",
+    "title": "Développeur back-end / full-stack, en reconversion",
+    "presentation": "Développeur en reconversion, passionné par le développement d’applications et motivé par la conception de solutions concrètes.",
+    "email": "contact@example.com"
+  },
+  "bubbles": {
+    "QUALITY": ["Autonome", "Esprit d’équipe", "Organisé", "Rigoureux", "Responsable"],
+    "LANGUAGE": ["Java", "PHP", "Python", "SQL", "JavaScript", "TypeScript", "HTML", "CSS", "C", "C++"],
+    "FRAMEWORK": ["Spring Boot", "Laravel", "Symfony", "Vue.js"],
+    "TOOL": ["Git", "GitHub", "GitLab", "Figma"],
+    "OTHER_HOBBY": ["Randonnée", "Séries / films", "Jeux vidéo"]
+  },
+  "steps": [
+    {
+      "type": "EDUCATION",
+      "title": "Titre professionnel Concepteur Développeur d’Applications & IA, RNCP niveau 6",
+      "place": "Campus Numérique in the Alps, Annecy",
+      "detail": "Formation Développeur avancé & IA, socle de 1134 h : 8 mois intensifs au campus, puis 1 an en alternance.\nProjets marquants : API plateau de jeux et API utilisateurs en Java Spring Boot ; boutique e-commerce en PHP / Laravel ; jeu sur terminal inspiré de Donjons & Dragons en Java ; SPA en Vue.js liée à une API de films ; mini-jeux en algorithmie (Démineur, Jeu de l’oie, TicTacToe).",
+      "startYear": 2025,
+      "startMonth": 10
+    },
+    {
+      "type": "EXPERIENCE",
+      "title": "Responsable de magasin",
+      "place": "Picard Surgelés",
+      "detail": "Management, planification, recrutement et formation. Gestion de l’équipe et organisation des tâches, planification des semaines, analyse des chiffres et adaptation du merchandising, relais auprès de la hiérarchie.",
+      "startYear": 2023,
+      "startMonth": 7,
+      "endYear": 2025,
+      "endMonth": 8
+    },
+    {
+      "type": "EXPERIENCE",
+      "title": "Assistant responsable",
+      "place": "Picard Surgelés",
+      "detail": "Gestion des stocks et merchandising. Remplacement du responsable en son absence, tâches administratives (pancartage, validation du pointage des heures, contrats), préparation des animations commerciales.",
+      "startYear": 2021,
+      "startMonth": 2,
+      "endYear": 2023,
+      "endMonth": 7
+    },
+    {
+      "type": "EXPERIENCE",
+      "title": "Vendeur polyvalent",
+      "place": "Picard Surgelés",
+      "detail": "Accueil et conseil client, mise en rayon.",
+      "startYear": 2018,
+      "startMonth": 10,
+      "endYear": 2021,
+      "endMonth": 2
+    },
+    {
+      "type": "EXPERIENCE",
+      "title": "Stage BTS SN-IR",
+      "place": "Matechplast",
+      "detail": "Création d’un outil de gestion de parc informatique (base de données) dans une société d’usinage de plastique : recensement du matériel et maintenance.",
+      "startYear": 2017,
+      "startMonth": 6,
+      "endYear": 2017,
+      "endMonth": 7
+    },
+    {
+      "type": "EDUCATION",
+      "title": "BTS Systèmes Numériques, option Informatique et réseaux",
+      "place": "Lycée de l’Hyrôme, Chemillé",
+      "startYear": 2016,
+      "endYear": 2018
+    },
+    {
+      "type": "EDUCATION",
+      "title": "Baccalauréat technologique STI2D",
+      "place": "Lycée Saint-Jean-Baptiste de La Salle, Reims",
+      "startYear": 2012,
+      "endYear": 2014
+    }
+  ],
+  "mainHobbies": [
+    {
+      "title": "Ski",
+      "description": "Membre du bureau du Ski Club du Fier et moniteur de ski bénévole. Organisation de soirées pour la levée de fonds, gestion du minibar, et refonte en cours du site web et des inscriptions aux sorties."
+    },
+    {
+      "title": "Course à pied",
+      "description": "Accro à la course à pied : quelques dossards de temps en temps, et un premier semi-marathon prévu en avril 2027."
+    }
+  ]
+}

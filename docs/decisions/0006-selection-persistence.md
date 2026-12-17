@@ -191,3 +191,29 @@ call. Requirements R36 to R48 and their mutations are in
 
 - The race was only run on H2. Under PostgreSQL, the second delete waits
   for the first one's lock, then deletes 0 rows; not run.
+
+## Amendment: slice 11b, group 5 (2026-12-17)
+
+The home content is stored in the same database as the selection. Its
+decisions and limits are in `docs/decisions/0019-home-content-persistence.md`.
+The decisions above on the selection do not change.
+
+### Decisions
+
+- **`schema.sql` creates five tables**: `repository_selection`, and the four
+  tables of the home content (`home_profile`, `home_bubble`, `home_step` and
+  `home_hobby`), each with `CREATE TABLE IF NOT EXISTS`.
+- **No `data.sql` and no Flyway.** The initial content is saved by an
+  `ApplicationRunner`, in an empty database only, through the same Java rules
+  as any other writing. The selection has no initial content.
+- **Flyway is planned by ADR 0006 for the PostgreSQL migration in slice 13.**
+  As a new dependency, its addition will be confirmed then. Until then,
+  `schema.sql` and `spring.sql.init` manage the schema.
+
+### Limits
+
+- `CREATE TABLE IF NOT EXISTS` never changes a table that already exists. If
+  the form of a table changes before Flyway, the local H2 file must be
+  deleted, which erases both the selection and the home content.
+- `ddl-auto=validate` checks the columns and their types, not their length nor
+  the constraints (ADR 0019).

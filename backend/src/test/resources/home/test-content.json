@@ -1,0 +1,48 @@
+{
+  "profile": {
+    "status": "EMPLOYED",
+    "availability": "AVAILABLE_LATER",
+    "availabilityNote": "Fake availability note",
+    "location": "Fake location",
+    "title": "Fake title é",
+    "presentation": "Fake first line\nFake second line",
+    "email": "fake@example.com",
+    "linkedin": "https://www.linkedin.com/in/fake",
+    "cvLink": "/fake-cv.pdf",
+    "workRhythm": "Fake work rhythm"
+  },
+  "bubbles": {
+    "QUALITY": ["Fake quality A", "Fake quality B"],
+    "LANGUAGE": ["Fake language B", "Fake language A"],
+    "FRAMEWORK": ["Fake framework"],
+    "TOOL": ["Fake tool A", "Fake tool B", "Fake tool C"],
+    "OTHER_HOBBY": ["Fake other hobby"]
+  },
+  "steps": [
+    {
+      "type": "EDUCATION",
+      "title": "Fake step A",
+      "place": "Fake place A",
+      "detail": "Fake detail A",
+      "startYear": 2001,
+      "startMonth": 2,
+      "endYear": 2003,
+      "endMonth": 4
+    },
+    {
+      "type": "EXPERIENCE",
+      "title": "Fake step B",
+      "startYear": 2005
+    }
+  ],
+  "mainHobbies": [
+    {
+      "title": "Fake hobby B",
+      "description": "Fake hobby description B"
+    },
+    {
+      "title": "Fake hobby A",
+      "description": "Fake hobby description A"
+    }
+  ]
+}

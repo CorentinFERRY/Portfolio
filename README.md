@@ -119,15 +119,36 @@ committed; `.env.example` holds fake values only.
 
 ## Local persistence
 
-The backend stores the published repository selection in a local H2 file. The
-URL `jdbc:h2:file:./data/portfolio` is relative to the launch directory: started
-from `backend/`, the file is `backend/data/portfolio.mv.db`; started from the
-repository root, it would be `./data/portfolio.mv.db`. H2 files (`*.mv.db`) are
-ignored by Git.
+The backend stores the published repository selection and the content of the
+home page in a local H2 file. The URL `jdbc:h2:file:./data/portfolio` is
+relative to the launch directory: started from `backend/`, the file is
+`backend/data/portfolio.mv.db`; started from the repository root, it would be
+`./data/portfolio.mv.db`. H2 files (`*.mv.db`) are ignored by Git.
 
 Tests use the in-memory H2 database from `application-test.yml`, and the H2
 console is disabled. The schema and the persistence decisions are recorded in
-`docs/decisions/0006-selection-persistence.md`.
+`docs/decisions/0006-selection-persistence.md` and
+`docs/decisions/0019-home-content-persistence.md`.
+
+### Initial home content
+
+The first start on a database without home content saves the one of
+`backend/src/main/resources/home/initial-content.json`: profile, bubbles, steps
+and main hobbies. The log gives the number of rows saved, never a value. An
+invalid file stops the startup.
+
+Later starts change nothing: the file is not read again, so editing it has no
+effect on a database already filled. To start without this content, add
+`--portfolio.home.seed.enabled=false` to the jar command.
+
+To start again from an empty database, stop the backend, then delete
+`backend/data/portfolio.mv.db`. **This also erases the selection of published
+repositories.**
+
+In that file, the e-mail `contact@example.com` is the only provisional value:
+it must be replaced from the dashboard before the site goes live. `workRhythm`
+is absent on purpose: it is optional, and stays empty until it is filled from
+the dashboard. The dashboard cannot edit the home content yet (slice 11e).
 
 ## Git workflow
 

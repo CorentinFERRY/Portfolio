@@ -21,6 +21,13 @@ logging:
     # At WARN it writes "Resolved [<exception>]", whose message may quote what
     # the client sent; InvalidRequestAdvice handles the body cases (ADR 0014).
     org.springframework.web.servlet.mvc.support.DefaultHandlerExceptionResolver: ERROR
+    # At TRACE they write every bound and every read value, so the home
+    # content, e-mail included, would reach the logs (slice 11b, Q11).
+    org.hibernate.orm.jdbc.bind: INFO
+    org.hibernate.orm.jdbc.extract: INFO
+    # At WARN it writes the database message, and H2 quotes the stored values
+    # of a refused row in it, profile e-mail included (slice 11b, Q11).
+    org.hibernate.orm.jdbc.error: ERROR
 github:
   api-base-url: ${GITHUB_API_BASE_URL:https://api.github.com}
   connect-timeout: ${GITHUB_CONNECT_TIMEOUT_MS:3000}
@@ -31,6 +38,11 @@ github:
   load-pool-size: ${GITHUB_LOAD_POOL_SIZE:2}
   load-queue-capacity: ${GITHUB_LOAD_QUEUE_CAPACITY:10}
 portfolio:
+  home:
+    seed:
+      # Saves the initial home content in an empty database only (HomeSeeder).
+      enabled: true
+      location: classpath:home/initial-content.json
   cors:
     allowed-origins: ${PORTFOLIO_CORS_ALLOWED_ORIGINS:}
   auth:
