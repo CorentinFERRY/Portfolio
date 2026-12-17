@@ -174,7 +174,9 @@ The file is committed, with texts supplied by the administrator.
   absence of the profile. The content would also go through SQL, without the
   Java rules (`ContentRules`) that the writes of the dashboard will use in
   slice 11d.
-- **Flyway now**: it stays planned with PostgreSQL, in slice 13 (ADR 0006).
+- **Flyway now**: Flyway is planned by ADR 0006 for the PostgreSQL migration in
+  slice 13. As a new dependency, its addition will be confirmed then. Until
+  then, `schema.sql` and `spring.sql.init` manage the schema.
 - **`IN` or `OR` in the `CHECK` constraints**: the defect of H2 above.
 - **A foreign key to a table of codes**: it works, but its refusal (`23506`)
   quotes the value, and the table of codes would have to be filled first.
@@ -256,5 +258,7 @@ Slice 13, PostgreSQL, where nothing of this slice has run yet:
   equal positions, so they may no longer be equivalent.
 - `POINT OUVERT`: check how `validate` sees an enum in a `VARCHAR` column, and
   which values the messages of the database quote.
-- `POINT OUVERT`: Flyway replaces `schema.sql` and `spring.sql.init`, with the
-  four tables of the home content.
+- `POINT OUVERT`: check the `CHECK` constraints written with `CASE`, and the
+  text columns in `VARCHAR(2n)`.
+- `POINT OUVERT`: confirm the addition of Flyway, planned by ADR 0006. It would
+  then manage the four tables of the home content too.

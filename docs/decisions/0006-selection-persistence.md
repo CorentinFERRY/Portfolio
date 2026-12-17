@@ -206,9 +206,9 @@ The decisions above on the selection do not change.
 - **No `data.sql` and no Flyway.** The initial content is saved by an
   `ApplicationRunner`, in an empty database only, through the same Java rules
   as any other writing. The selection has no initial content.
-- **Flyway is still deferred** to the PostgreSQL migration, in slice 13. It
-  will then take over the five tables, and replace `schema.sql` and
-  `spring.sql.init.mode=always`.
+- **Flyway is planned by ADR 0006 for the PostgreSQL migration in slice 13.**
+  As a new dependency, its addition will be confirmed then. Until then,
+  `schema.sql` and `spring.sql.init` manage the schema.
 
 ### Limits
 
