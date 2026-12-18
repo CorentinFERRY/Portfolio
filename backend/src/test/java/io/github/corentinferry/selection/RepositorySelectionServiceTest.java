@@ -4,6 +4,7 @@ import java.util.List;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.FlushModeType;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -45,6 +46,14 @@ class RepositorySelectionServiceTest {
 		this.repository = repository;
 		this.jdbcTemplate = jdbcTemplate;
 		this.entityManager = entityManager;
+	}
+
+	// The test database is shared with the @SpringBootTest classes, whose
+	// committed rows may still be there. The deletion runs inside the test
+	// transaction: rolled back with it, or committed by the tests that commit.
+	@BeforeEach
+	void emptySelectionTable() {
+		jdbcTemplate.update("DELETE FROM repository_selection");
 	}
 
 	@Test
