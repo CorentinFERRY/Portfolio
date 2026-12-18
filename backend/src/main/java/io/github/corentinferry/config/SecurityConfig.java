@@ -101,6 +101,7 @@ public class SecurityConfig {
 						.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/health").permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/projects").permitAll()
+						.requestMatchers(HttpMethod.GET, "/api/home").permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
 						// Public but not exempt from CSRF: a foreign page must not be
 						// able to log the browser in (login CSRF).
