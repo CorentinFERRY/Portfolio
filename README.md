@@ -150,6 +150,55 @@ it must be replaced from the dashboard before the site goes live. `workRhythm`
 is absent on purpose: it is optional, and stays empty until it is filled from
 the dashboard. The dashboard cannot edit the home content yet (slice 11e).
 
+### Home content route
+
+- `GET /api/home`: public, the content of the home page for the public
+  site; answers 200 with the profile, the five bubble groups in display
+  order (a group without a bubble has `labels: []`), the steps and the main
+  hobbies. No id and no position; an absent value is `null`; codes are
+  written by their name. Abridged example:
+
+  ```json
+  {
+    "profile": {
+      "status": "SEEKING_JOB",
+      "availability": "AVAILABLE_LATER",
+      "availabilityNote": null,
+      "location": "Nantes",
+      "title": "Backend developer",
+      "presentation": "First line\nSecond line",
+      "email": "someone@example.com",
+      "linkedin": null,
+      "cvLink": "/cv.pdf",
+      "workRhythm": null
+    },
+    "bubbleGroups": [
+      {"group": "QUALITY", "labels": ["Rigorous"]},
+      {"group": "OTHER_HOBBY", "labels": []},
+      {"group": "LANGUAGE", "labels": ["Java", "TypeScript"]},
+      {"group": "FRAMEWORK", "labels": ["Spring Boot", "Vue"]},
+      {"group": "TOOL", "labels": ["Git", "Maven"]}
+    ],
+    "steps": [
+      {"type": "EXPERIENCE", "title": "Apprentice developer", "place": "Lyon",
+       "detail": "Backend team", "startYear": 2024, "startMonth": 9,
+       "endYear": null, "endMonth": null}
+    ],
+    "mainHobbies": [
+      {"title": "Reading", "description": "Mostly novels"}
+    ]
+  }
+  ```
+
+- Without a profile, it answers 503 `{"error":"profile_unavailable"}`: for
+  a short time during the first start, before the initial content is saved,
+  and for good when the backend runs with
+  `--portfolio.home.seed.enabled=false` on an empty database.
+
+Any other method on this path answers 403. The texts are returned as they
+are stored, never escaped: the page must render them escaped. Decisions and
+limits are in `docs/decisions/0020-public-home-read.md`.
+
 ## Git workflow
 
 Gitflow, described in full in AGENTS.md section 6:
