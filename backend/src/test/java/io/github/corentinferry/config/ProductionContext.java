@@ -19,21 +19,32 @@ import org.springframework.context.ConfigurableApplicationContext;
  */
 public final class ProductionContext {
 
+	/** The fake admin name and JWT secret passed below, for a test that signs its own admin token. */
+	public static final String ADMIN_USERNAME = "admin";
+	public static final String JWT_SECRET = Base64.getEncoder().encodeToString(new byte[32]);
+
 	private ProductionContext() {
 	}
 
-	/** The caller names its own database, so that no row is shared, and closes the context. */
-	public static ConfigurableApplicationContext start(String database) {
-		return new SpringApplicationBuilder(PortfolioBackendApplication.class).run(
+	/**
+	 * The caller names its own database, so that no row is shared, and closes
+	 * the context. The extra sources are added to the application, such as a
+	 * probe controller of testsupport, which the component scan does not reach.
+	 */
+	public static ConfigurableApplicationContext start(String database, Class<?>... extraSources) {
+		Class<?>[] sources = new Class<?>[extraSources.length + 1];
+		sources[0] = PortfolioBackendApplication.class;
+		System.arraycopy(extraSources, 0, sources, 1, extraSources.length);
+		return new SpringApplicationBuilder(sources).run(
 				"--server.port=0",
 				"--spring.main.banner-mode=off",
 				"--spring.datasource.url=jdbc:h2:mem:" + database,
 				"--portfolio.home.seed.enabled=false",
 				"--github.token=test-token",
 				"--github.owner=testowner",
-				"--portfolio.auth.admin-username=admin",
+				"--portfolio.auth.admin-username=" + ADMIN_USERNAME,
 				"--portfolio.auth.admin-password-hash=$2y$12$abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0",
-				"--portfolio.auth.jwt-secret=" + Base64.getEncoder().encodeToString(new byte[32]));
+				"--portfolio.auth.jwt-secret=" + JWT_SECRET);
 	}
 
 }
