@@ -1,5 +1,6 @@
 package io.github.corentinferry.selection;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
@@ -32,6 +33,14 @@ class RepositorySelectionRepositoryTest {
 		this.repository = repository;
 		this.entityManager = entityManager;
 		this.jdbcTemplate = jdbcTemplate;
+	}
+
+	// The test database is shared with the @SpringBootTest classes, whose
+	// committed rows may still be there. The deletion runs inside the test
+	// transaction, so it is rolled back with it.
+	@BeforeEach
+	void emptySelectionTable() {
+		jdbcTemplate.update("DELETE FROM repository_selection");
 	}
 
 	@Test
