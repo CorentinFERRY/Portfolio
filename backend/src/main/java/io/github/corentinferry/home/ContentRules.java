@@ -108,6 +108,17 @@ public final class ContentRules {
 		return value;
 	}
 
+	/**
+	 * The place of an element in its list: zero or more. Gaps and equal
+	 * positions are accepted; the id decides between equal positions.
+	 */
+	public static int position(String field, int position) {
+		if (position < 0) {
+			throw violation(field, ContentRule.OUT_OF_RANGE);
+		}
+		return position;
+	}
+
 	private static String text(String field, String value, int maxCodePoints, boolean multiline) {
 		String unified = value.replace("\r\n", "\n");
 		unified.codePoints().forEach(codePoint -> checkCharacter(field, codePoint, multiline));

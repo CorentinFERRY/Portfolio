@@ -52,10 +52,7 @@ public class HomeBubble {
 		this.group = ContentRules.required("bubble.group", group);
 		this.label = ContentRules.requiredLine("bubble.label", label, MAX_LABEL);
 		this.labelKey = keyOf(this.label);
-		if (position < 0) {
-			throw new ContentRuleViolation("bubble.position", ContentRule.OUT_OF_RANGE);
-		}
-		this.position = position;
+		this.position = ContentRules.position("bubble.position", position);
 	}
 
 	/**
