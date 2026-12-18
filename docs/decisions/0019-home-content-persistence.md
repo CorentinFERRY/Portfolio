@@ -234,7 +234,8 @@ Slice 11c, public read:
 
 - `POINT OUVERT`: the web server already listens while the filling runs. A
   request could find empty tables for a short time, and a refused filling
-  stops a server that had started to answer.
+  stops a server that had started to answer. Answered in ADR 0020: without a
+  profile, `GET /api/home` answers 503.
 
 Slice 11d, admin writes:
 
