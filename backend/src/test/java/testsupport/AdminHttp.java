@@ -35,11 +35,23 @@ public final class AdminHttp {
 	/** A POST without a body, as the admin whose token is given. */
 	public static HttpResponse<String> post(int port, String path, String authToken, String csrfToken)
 			throws IOException, InterruptedException {
-		return send(HttpRequest.newBuilder(uri(port, path))
-				.POST(HttpRequest.BodyPublishers.noBody())
+		return send(asAdmin(HttpRequest.newBuilder(uri(port, path))
+				.POST(HttpRequest.BodyPublishers.noBody()), authToken, csrfToken));
+	}
+
+	/** A POST of a JSON body, sent as is, as the admin whose token is given. */
+	public static HttpResponse<String> postJson(int port, String path, String json, String authToken,
+			String csrfToken) throws IOException, InterruptedException {
+		return send(asAdmin(HttpRequest.newBuilder(uri(port, path))
+				.POST(HttpRequest.BodyPublishers.ofString(json))
+				.header("Content-Type", "application/json"), authToken, csrfToken));
+	}
+
+	private static HttpRequest.Builder asAdmin(HttpRequest.Builder request, String authToken, String csrfToken) {
+		return request
 				.header("Cookie", AuthCookies.AUTH_COOKIE_NAME + "=" + authToken + "; "
 						+ AuthCookies.CSRF_COOKIE_NAME + "=" + csrfToken)
-				.header(CSRF_HEADER, csrfToken));
+				.header(CSRF_HEADER, csrfToken);
 	}
 
 	private static HttpResponse<String> send(HttpRequest.Builder request) throws IOException, InterruptedException {
