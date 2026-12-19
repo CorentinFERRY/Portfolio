@@ -47,14 +47,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * refusal itself is proven too.
  *
  * <p>R11: a 500 writes exactly one ERROR line, a fixed text with the simple
- * name of the root cause and its SQLState when there is one; a 400 or a 409
- * writes none. The lines are compared as a list, so their number is checked
- * with their text, and they are masked first.
+ * name of the root cause and its SQLState when there is one. The lines are
+ * compared as a list, so their number is checked with their text, and they are
+ * masked first.
+ *
+ * <p>A 400 or a 409 is a normal refusal that signals nothing: the output of
+ * the call holds no line at WARN or ERROR, from any logger, whatever its text.
  */
 @ExtendWith(OutputCaptureExtension.class)
 class HomeWriteErrorLeakTest {
 
 	private static final String ERROR_TEXT = "Home content write failed";
+	/** The level is the second field of a log record: "2026-12-19T09:18:49.274+01:00 ERROR 3147 --- [...". */
+	private static final Pattern WARN_OR_ERROR = Pattern.compile("^\\S+\\s+(WARN|ERROR)\\s");
 	private static final String HOME_ROWS = "SELECT (SELECT COUNT(*) FROM home_profile) + (SELECT COUNT(*) FROM home_bubble) + (SELECT COUNT(*) FROM home_step) + (SELECT COUNT(*) FROM home_hobby)";
 	private static final Pattern SECRETS = Pattern.compile(
 			Pattern.quote(HomeWriteProbeController.WITNESS) + "|" + Pattern.quote(HomeWriteProbeController.MARKER)
@@ -135,14 +140,26 @@ class HomeWriteErrorLeakTest {
 				leakOutcome("persistence-bad-grammar", output));
 	}
 
+	/**
+	 * Control of WARN_OR_ERROR (lesson 4): if the format of the log lines
+	 * changed, the two tests below would pass on an empty list forever. A 500
+	 * writes one ERROR record, so the levels read must be exactly that one.
+	 */
 	@Test
-	void contentRuleViolationWritesNoErrorLine(CapturedOutput output) throws Exception {
-		assertEquals(List.of(), errorLines("label-too-long", output));
+	void levelsOfAFailureAreRead(CapturedOutput output) throws Exception {
+		List<String> lines = warnOrErrorLines("value-too-long", output);
+		assertEquals(List.of("ERROR"), lines.stream().map(line -> line.split(" ", 2)[0]).toList(),
+				() -> "records at WARN or ERROR: " + lines);
 	}
 
 	@Test
-	void duplicateBubbleWritesNoErrorLine(CapturedOutput output) throws Exception {
-		assertEquals(List.of(), errorLines("duplicate-bubble", output));
+	void contentRuleViolationWritesNoWarnOrErrorLine(CapturedOutput output) throws Exception {
+		assertEquals(List.of(), warnOrErrorLines("label-too-long", output));
+	}
+
+	@Test
+	void duplicateBubbleWritesNoWarnOrErrorLine(CapturedOutput output) throws Exception {
+		assertEquals(List.of(), warnOrErrorLines("duplicate-bubble", output));
 	}
 
 	@Test
@@ -192,6 +209,21 @@ class HomeWriteErrorLeakTest {
 				.filter(line -> line.contains(ERROR_TEXT))
 				.map(line -> (line.contains(" ERROR ") ? "ERROR" : "other") + " | "
 						+ masked(line.substring(line.indexOf(ERROR_TEXT))))
+				.toList();
+	}
+
+	/**
+	 * Every record at WARN or ERROR written during the call, from any logger:
+	 * its level, then what follows the process id, masked. Stack lines start
+	 * with no timestamp, so the record that carries them is counted once.
+	 */
+	private static List<String> warnOrErrorLines(String refusal, CapturedOutput output)
+			throws IOException, InterruptedException {
+		int before = output.getAll().length();
+		probe(refusal);
+		return output.getAll().substring(before).lines()
+				.filter(line -> WARN_OR_ERROR.matcher(line).find())
+				.map(line -> line.split("\\s+", 3)[1] + " | " + masked(line.substring(line.indexOf(" --- ") + 5)))
 				.toList();
 	}
 
