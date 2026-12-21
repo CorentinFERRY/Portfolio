@@ -59,9 +59,10 @@ public class HomeSeedReader {
 	}
 
 	private static HomeProfile profile(HomeSeedFile.Profile profile) {
-		return checked("profile", () -> new HomeProfile(profile.status(), profile.availability(),
-				profile.availabilityNote(), profile.location(), profile.title(), profile.presentation(), profile.email(),
-				profile.linkedin(), profile.cvLink(), profile.workRhythm()));
+		return checked("profile", () -> new HomeProfile(profile.fullName(), profile.status(),
+				profile.availability(), profile.availabilityNote(), profile.location(), profile.title(),
+				profile.presentation(), profile.email(), profile.linkedin(), profile.githubUrl(), profile.cvLink(),
+				profile.workRhythm()));
 	}
 
 	/** Every group is required, even empty, so that a forgotten one is never taken for an empty one. */

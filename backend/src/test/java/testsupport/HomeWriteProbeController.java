@@ -112,8 +112,8 @@ public class HomeWriteProbeController {
 	}
 
 	private static HomeProfile witnessProfile() {
-		return new HomeProfile(ProfileStatus.SEEKING_JOB, Availability.AVAILABLE_NOW, null, WITNESS + " place",
-				"Title", "Presentation", "contact@example.com", null, null, null);
+		return new HomeProfile("Probe name", ProfileStatus.SEEKING_JOB, Availability.AVAILABLE_NOW, null,
+				WITNESS + " place", "Title", "Presentation", "contact@example.com", null, null, null, null);
 	}
 
 	private static boolean holdsWitness(Throwable refused) {

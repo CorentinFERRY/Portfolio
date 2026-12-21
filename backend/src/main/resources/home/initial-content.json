@@ -1,11 +1,13 @@
 {
   "profile": {
+    "fullName": "Corentin Ferry",
     "status": "SEEKING_APPRENTICESHIP",
     "availability": "AVAILABLE_NOW",
     "location": "Annecy",
     "title": "Développeur back-end / full-stack, en reconversion",
     "presentation": "Développeur en reconversion, passionné par le développement d’applications et motivé par la conception de solutions concrètes.",
-    "email": "contact@example.com"
+    "email": "contact@example.com",
+    "githubUrl": "https://github.com/CorentinFERRY"
   },
   "bubbles": {
     "QUALITY": ["Autonome", "Esprit d’équipe", "Organisé", "Rigoureux", "Responsable"],

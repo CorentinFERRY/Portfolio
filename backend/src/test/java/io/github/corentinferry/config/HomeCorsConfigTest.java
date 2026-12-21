@@ -113,9 +113,10 @@ class HomeCorsConfigTest {
 	}
 
 	private void saveProfile() {
-		profiles.save(new HomeProfile(ProfileStatus.SEEKING_JOB, Availability.AVAILABLE_NOW, "From September",
-				"Nantes", "Backend developer", "First line\nSecond line", "someone@example.com",
-				"https://www.linkedin.com/in/someone", "/cv.pdf", "Two weeks at school, two weeks at work"));
+		profiles.save(new HomeProfile("Someone Example", ProfileStatus.SEEKING_JOB, Availability.AVAILABLE_NOW,
+				"From September", "Nantes", "Backend developer", "First line\nSecond line", "someone@example.com",
+				"https://www.linkedin.com/in/someone", "https://github.com/someone", "/cv.pdf",
+				"Two weeks at school, two weeks at work"));
 	}
 
 }

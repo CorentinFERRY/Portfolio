@@ -118,10 +118,11 @@ class HomeEndpointLeakTest {
 	}
 
 	private static void saveProfileWithWitness() {
-		context.getBean(HomeProfileRepository.class).save(new HomeProfile(ProfileStatus.SEEKING_JOB,
+		context.getBean(HomeProfileRepository.class).save(new HomeProfile(WITNESS + " name", ProfileStatus.SEEKING_JOB,
 				Availability.AVAILABLE_NOW, WITNESS + " note", WITNESS + " location", WITNESS + " title",
 				WITNESS + " presentation\nSecond line", WITNESS + "@example.com",
-				"https://www.linkedin.com/in/" + WITNESS, "/" + WITNESS + ".pdf", WITNESS + " rhythm"));
+				"https://www.linkedin.com/in/" + WITNESS, "https://github.com/" + WITNESS, "/" + WITNESS + ".pdf",
+				WITNESS + " rhythm"));
 	}
 
 	private static void saveListsWithWitness() {

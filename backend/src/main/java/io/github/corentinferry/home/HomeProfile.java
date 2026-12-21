@@ -22,6 +22,7 @@ import jakarta.persistence.Table;
 public class HomeProfile {
 
 	private static final int SINGLE_PROFILE_ID = 1;
+	private static final int MAX_FULL_NAME = 80;
 	private static final int MAX_AVAILABILITY_NOTE = 80;
 	private static final int MAX_LOCATION = 80;
 	private static final int MAX_TITLE = 120;
@@ -31,6 +32,9 @@ public class HomeProfile {
 	@Id
 	@Column(name = "id")
 	private Integer id;
+
+	@Column(name = "full_name")
+	private String fullName;
 
 	@Enumerated(EnumType.STRING)
 	@Column(name = "status")
@@ -58,6 +62,9 @@ public class HomeProfile {
 	@Column(name = "linkedin_url")
 	private String linkedin;
 
+	@Column(name = "github_url")
+	private String githubUrl;
+
 	@Column(name = "cv_link")
 	private String cvLink;
 
@@ -67,9 +74,11 @@ public class HomeProfile {
 	protected HomeProfile() {
 	}
 
-	public HomeProfile(ProfileStatus status, Availability availability, String availabilityNote, String location,
-			String title, String presentation, String email, String linkedin, String cvLink, String workRhythm) {
+	public HomeProfile(String fullName, ProfileStatus status, Availability availability, String availabilityNote,
+			String location, String title, String presentation, String email, String linkedin, String githubUrl,
+			String cvLink, String workRhythm) {
 		this.id = SINGLE_PROFILE_ID;
+		this.fullName = ContentRules.requiredLine("profile.fullName", fullName, MAX_FULL_NAME);
 		this.status = ContentRules.required("profile.status", status);
 		this.availability = ContentRules.required("profile.availability", availability);
 		this.availabilityNote = ContentRules.optionalLine("profile.availabilityNote", availabilityNote,
@@ -79,12 +88,17 @@ public class HomeProfile {
 		this.presentation = ContentRules.requiredText("profile.presentation", presentation, MAX_PRESENTATION);
 		this.email = ContentRules.email("profile.email", email);
 		this.linkedin = ContentRules.optionalLinkedIn("profile.linkedin", linkedin);
+		this.githubUrl = ContentRules.optionalGitHub("profile.githubUrl", githubUrl);
 		this.cvLink = ContentRules.optionalCvLink("profile.cvLink", cvLink);
 		this.workRhythm = ContentRules.optionalLine("profile.workRhythm", workRhythm, MAX_WORK_RHYTHM);
 	}
 
 	public Integer id() {
 		return id;
+	}
+
+	public String fullName() {
+		return fullName;
 	}
 
 	public ProfileStatus status() {
@@ -117,6 +131,10 @@ public class HomeProfile {
 
 	public String linkedin() {
 		return linkedin;
+	}
+
+	public String githubUrl() {
+		return githubUrl;
 	}
 
 	public String cvLink() {

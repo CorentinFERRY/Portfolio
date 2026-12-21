@@ -27,8 +27,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class HomeSeederTest {
 
 	private static final String PROFILE = "INSERT INTO home_profile"
-			+ " (id, status, availability, location, title, presentation, email) VALUES"
-			+ " (1, 'EMPLOYED', 'UNAVAILABLE', 'Kept location', 'Kept title', 'Kept text', 'kept@example.com')";
+			+ " (id, status, availability, location, title, presentation, email, full_name) VALUES"
+			+ " (1, 'EMPLOYED', 'UNAVAILABLE', 'Kept location', 'Kept title', 'Kept text', 'kept@example.com', 'Kept')";
 
 	@Test
 	void keepsTheContentOfALaterStartup() {

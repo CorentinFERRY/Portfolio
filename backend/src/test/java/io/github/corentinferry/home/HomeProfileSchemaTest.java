@@ -143,6 +143,7 @@ class HomeProfileSchemaTest {
 	private static Map<String, Object> validRow() {
 		Map<String, Object> row = new LinkedHashMap<>();
 		row.put("id", 1);
+		row.put("full_name", "Someone Example");
 		row.put("status", "SEEKING_JOB");
 		row.put("availability", "AVAILABLE_LATER");
 		row.put("availability_note", "From September");
@@ -151,6 +152,7 @@ class HomeProfileSchemaTest {
 		row.put("presentation", "First line\nSecond line");
 		row.put("email", "someone@example.com");
 		row.put("linkedin_url", "https://www.linkedin.com/in/someone");
+		row.put("github_url", "https://github.com/someone");
 		row.put("cv_link", "/cv.pdf");
 		row.put("work_rhythm", "Two weeks at school, two weeks at work");
 		return row;

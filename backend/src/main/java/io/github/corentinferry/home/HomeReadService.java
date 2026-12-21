@@ -51,9 +51,9 @@ public class HomeReadService {
 	}
 
 	private static Profile profileOf(HomeProfile profile) {
-		return new Profile(profile.status(), profile.availability(), profile.availabilityNote(), profile.location(),
-				profile.title(), profile.presentation(), profile.email(), profile.linkedin(), profile.cvLink(),
-				profile.workRhythm());
+		return new Profile(profile.fullName(), profile.status(), profile.availability(), profile.availabilityNote(),
+				profile.location(), profile.title(), profile.presentation(), profile.email(), profile.linkedin(),
+				profile.githubUrl(), profile.cvLink(), profile.workRhythm());
 	}
 
 	/** Every group of the display order, an empty one included. */

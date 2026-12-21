@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS repository_selection (github_id BIGINT NOT NULL, CONS
 -- H2 counts UTF-16 units, and a code point takes at most two of them.
 CREATE TABLE IF NOT EXISTS home_profile (
     id INT NOT NULL,
+    full_name VARCHAR(160) NOT NULL,
     status VARCHAR(32) NOT NULL,
     availability VARCHAR(32) NOT NULL,
     availability_note VARCHAR(160),
@@ -11,6 +12,7 @@ CREATE TABLE IF NOT EXISTS home_profile (
     presentation VARCHAR(4000) NOT NULL,
     email VARCHAR(508) NOT NULL,
     linkedin_url VARCHAR(510),
+    github_url VARCHAR(510),
     cv_link VARCHAR(510),
     work_rhythm VARCHAR(400),
     CONSTRAINT pk_home_profile PRIMARY KEY (id),
