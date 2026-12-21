@@ -64,4 +64,21 @@ public final class AdminHttp {
 		return URI.create("http://localhost:" + port + path);
 	}
 
+	/** A PUT of a JSON body, sent as is, as the admin whose token is given. */
+	public static HttpResponse<String> putJson(int port, String path, String json, String authToken,
+			String csrfToken) throws IOException, InterruptedException {
+		return put(port, path, json, "application/json", authToken, csrfToken);
+	}
+
+	/** A PUT of a body sent as is, with the given Content-Type, or with none when it is null. */
+	public static HttpResponse<String> put(int port, String path, String body, String contentType, String authToken,
+			String csrfToken) throws IOException, InterruptedException {
+		HttpRequest.Builder request = HttpRequest.newBuilder(uri(port, path))
+				.PUT(HttpRequest.BodyPublishers.ofString(body));
+		if (contentType != null) {
+			request.header("Content-Type", contentType);
+		}
+		return send(asAdmin(request, authToken, csrfToken));
+	}
+
 }
