@@ -50,6 +50,17 @@ public class HomeReadService {
 		return new HomeResponse(profileOf(profile), bubbleGroups(), steps(), hobbies());
 	}
 
+	/**
+	 * The whole content with the ids of the bubbles, steps and main hobbies,
+	 * for the admin dashboard, or {@link HomeUnavailableException} when the
+	 * profile is absent.
+	 */
+	@Transactional(readOnly = true)
+	public AdminHomeResponse readForAdmin() {
+		HomeProfile profile = profiles.findById(PROFILE_ID).orElseThrow(HomeUnavailableException::new);
+		return new AdminHomeResponse(adminProfileOf(profile), adminBubbleGroups(), adminSteps(), adminHobbies());
+	}
+
 	private static Profile profileOf(HomeProfile profile) {
 		return new Profile(profile.fullName(), profile.status(), profile.availability(), profile.availabilityNote(),
 				profile.location(), profile.title(), profile.presentation(), profile.email(), profile.linkedin(),
@@ -77,6 +88,38 @@ public class HomeReadService {
 	private List<Hobby> hobbies() {
 		return hobbies.findAllByOrderByPositionAscIdAsc().stream()
 				.map(hobby -> new Hobby(hobby.title(), hobby.description()))
+				.toList();
+	}
+
+	private static AdminHomeResponse.Profile adminProfileOf(HomeProfile profile) {
+		return new AdminHomeResponse.Profile(profile.fullName(), profile.status(), profile.availability(),
+				profile.availabilityNote(), profile.location(), profile.title(), profile.presentation(), profile.email(),
+				profile.linkedin(), profile.githubUrl(), profile.cvLink(), profile.workRhythm());
+	}
+
+	/** Every group of the display order, an empty one included, each bubble with its id. */
+	private List<AdminHomeResponse.BubbleGroupBubbles> adminBubbleGroups() {
+		Map<BubbleGroup, List<AdminHomeResponse.Bubble>> groups = new EnumMap<>(BubbleGroup.class);
+		for (HomeBubble bubble : bubbles.findAllByOrderByGroupAscPositionAscIdAsc()) {
+			groups.computeIfAbsent(bubble.group(), group -> new ArrayList<>())
+					.add(new AdminHomeResponse.Bubble(bubble.id(), bubble.label()));
+		}
+		return DISPLAY_ORDER.stream()
+				.map(group -> new AdminHomeResponse.BubbleGroupBubbles(group,
+						List.copyOf(groups.getOrDefault(group, List.of()))))
+				.toList();
+	}
+
+	private List<AdminHomeResponse.Step> adminSteps() {
+		return steps.findAllByOrderByPositionAscIdAsc().stream()
+				.map(step -> new AdminHomeResponse.Step(step.id(), step.type(), step.title(), step.place(),
+						step.detail(), step.startYear(), step.startMonth(), step.endYear(), step.endMonth()))
+				.toList();
+	}
+
+	private List<AdminHomeResponse.Hobby> adminHobbies() {
+		return hobbies.findAllByOrderByPositionAscIdAsc().stream()
+				.map(hobby -> new AdminHomeResponse.Hobby(hobby.id(), hobby.title(), hobby.description()))
 				.toList();
 	}
 
