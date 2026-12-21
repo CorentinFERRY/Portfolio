@@ -93,6 +93,35 @@ public class HomeProfile {
 		this.workRhythm = ContentRules.optionalLine("profile.workRhythm", workRhythm, MAX_WORK_RHYTHM);
 	}
 
+	/**
+	 * Replaces every value, all or nothing. The new values first build a
+	 * candidate through the constructor, so they pass its rules, in its order,
+	 * before the first value of this profile changes: a refused value leaves
+	 * the profile as it was, and the rules stay written once. The id stays 1.
+	 */
+	public void update(String fullName, ProfileStatus status, Availability availability, String availabilityNote,
+			String location, String title, String presentation, String email, String linkedin, String githubUrl,
+			String cvLink, String workRhythm) {
+		copyFrom(new HomeProfile(fullName, status, availability, availabilityNote, location, title, presentation, email,
+				linkedin, githubUrl, cvLink, workRhythm));
+	}
+
+	/** Every value of a checked candidate, the id aside. */
+	private void copyFrom(HomeProfile candidate) {
+		this.fullName = candidate.fullName;
+		this.status = candidate.status;
+		this.availability = candidate.availability;
+		this.availabilityNote = candidate.availabilityNote;
+		this.location = candidate.location;
+		this.title = candidate.title;
+		this.presentation = candidate.presentation;
+		this.email = candidate.email;
+		this.linkedin = candidate.linkedin;
+		this.githubUrl = candidate.githubUrl;
+		this.cvLink = candidate.cvLink;
+		this.workRhythm = candidate.workRhythm;
+	}
+
 	public Integer id() {
 		return id;
 	}
