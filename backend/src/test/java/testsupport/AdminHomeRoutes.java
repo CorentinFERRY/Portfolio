@@ -1,0 +1,78 @@
+package testsupport;
+
+import org.springframework.core.MethodParameter;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.method.HandlerMethod;
+import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * The routes of the admin home content, as the running context maps them, so
+ * that the guards of slice 11d (R55 to R59) cover a route added later without
+ * being told about it. One discovery for AdminHomeSecurityTest and
+ * AdminHomeRoutesGuardTest, never two copies. No assertion here: the tests
+ * check what it finds, emptiness included.
+ *
+ * <p>A route belongs to the admin home when its path is /api/admin/home itself
+ * or starts with /api/admin/home/. The slash is required: the probes of the
+ * tests, such as /api/admin/home-write-probe/, share the start of the path
+ * without being routes of the home content.
+ */
+public final class AdminHomeRoutes {
+
+	public static final String HOME_PATH = "/api/admin/home";
+
+	private AdminHomeRoutes() {
+	}
+
+	/**
+	 * One mapped path of the admin home, with the methods its mapping names
+	 * (an empty set would mean every method), the class of its controller and
+	 * the type of its @RequestBody, or null when it reads no body.
+	 */
+	public record Route(String path, Set<RequestMethod> methods, Class<?> controller, Class<?> bodyType) {
+	}
+
+	/** Every route of the admin home, sorted by path, then by methods (in the order of RequestMethod). */
+	public static List<Route> discover(RequestMappingHandlerMapping handlerMapping) {
+		List<Route> routes = new ArrayList<>();
+		for (Map.Entry<RequestMappingInfo, HandlerMethod> entry : handlerMapping.getHandlerMethods().entrySet()) {
+			HandlerMethod handler = entry.getValue();
+			Set<RequestMethod> methods = methodsOf(entry.getKey());
+			for (String path : entry.getKey().getPatternValues()) {
+				if (isAdminHomePath(path)) {
+					routes.add(new Route(path, methods, handler.getBeanType(), bodyTypeOf(handler)));
+				}
+			}
+		}
+		routes.sort(Comparator.comparing(Route::path).thenComparing(route -> route.methods().toString()));
+		return List.copyOf(routes);
+	}
+
+	private static boolean isAdminHomePath(String path) {
+		return path.equals(HOME_PATH) || path.startsWith(HOME_PATH + "/");
+	}
+
+	private static Set<RequestMethod> methodsOf(RequestMappingInfo info) {
+		Set<RequestMethod> methods = info.getMethodsCondition().getMethods();
+		return methods.isEmpty() ? Set.of() : Collections.unmodifiableSet(EnumSet.copyOf(methods));
+	}
+
+	private static Class<?> bodyTypeOf(HandlerMethod handler) {
+		for (MethodParameter parameter : handler.getMethodParameters()) {
+			if (parameter.hasParameterAnnotation(RequestBody.class)) {
+				return parameter.getParameterType();
+			}
+		}
+		return null;
+	}
+}
