@@ -552,7 +552,9 @@ class ContentRulesTest {
 				"email",
 				"out_of_range",
 				"duplicate",
-				"end_before_start"), codes);
+				"end_before_start",
+				"github_host",
+				"github_path"), codes);
 	}
 
 	private static Stream<Arguments> inLineAndText(Named<?>... values) {

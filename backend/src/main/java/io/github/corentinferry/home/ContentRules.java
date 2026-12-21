@@ -21,6 +21,8 @@ public final class ContentRules {
 	private static final int MAX_EMAIL = 254;
 	private static final int MAX_EMAIL_LOCAL_PART = 64;
 	private static final String LINKEDIN_PROFILE_PATH = "/in/";
+	private static final String GITHUB_AUTHORITY = "github.com";
+	private static final int MAX_GITHUB_IDENTIFIER = 39;
 
 	private ContentRules() {
 	}
@@ -75,6 +77,27 @@ public final class ContentRules {
 		String path = uri.getRawPath();
 		if (path == null || !path.startsWith(LINKEDIN_PROFILE_PATH) || path.length() == LINKEDIN_PROFILE_PATH.length()) {
 			throw violation(field, ContentRule.LINKEDIN_PATH);
+		}
+		return link;
+	}
+
+	/**
+	 * An optional https link to one GitHub profile, at most 255 code points:
+	 * the authority is exactly github.com, then one identifier as GitHub
+	 * allows it, without query or fragment. The authority is compared whole,
+	 * since an empty port ({@code github.com:}) leaves {@code getPort()} at -1.
+	 */
+	public static String optionalGitHub(String field, String value) {
+		if (value == null) {
+			return null;
+		}
+		String link = text(field, value, MAX_LINK, false);
+		URI uri = httpsUri(field, link);
+		if (!GITHUB_AUTHORITY.equalsIgnoreCase(uri.getRawAuthority())) {
+			throw violation(field, ContentRule.GITHUB_HOST);
+		}
+		if (uri.getRawQuery() != null || uri.getRawFragment() != null || !isGitHubProfilePath(uri.getRawPath())) {
+			throw violation(field, ContentRule.GITHUB_PATH);
 		}
 		return link;
 	}
@@ -215,6 +238,17 @@ public final class ContentRules {
 			}
 		}
 		return true;
+	}
+
+	/** A single identifier: ASCII letters, digits and single hyphens, none at an edge, at most 39. */
+	private static boolean isGitHubProfilePath(String path) {
+		if (!path.startsWith("/")) {
+			return false;
+		}
+		String identifier = path.substring(1);
+		return !identifier.isEmpty() && identifier.length() <= MAX_GITHUB_IDENTIFIER
+				&& identifier.chars().allMatch(character -> isAsciiLetterOrDigit(character) || character == '-')
+				&& !identifier.startsWith("-") && !identifier.endsWith("-") && !identifier.contains("--");
 	}
 
 	private static boolean isPathCharacter(int character) {
