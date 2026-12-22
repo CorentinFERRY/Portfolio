@@ -56,6 +56,22 @@ public class HomeBubble {
 	}
 
 	/**
+	 * Replaces the label and its key, all or nothing: a refused label leaves the
+	 * bubble as it was. The id, the group and the position never change here.
+	 */
+	public void rename(String label) {
+		HomeBubble candidate = new HomeBubble(group, label, position);
+		this.label = candidate.label;
+		this.labelKey = candidate.labelKey;
+	}
+
+	/** Moves the bubble within its group; a refused position leaves it as it was. */
+	public void moveTo(int position) {
+		HomeBubble candidate = new HomeBubble(group, label, position);
+		this.position = candidate.position;
+	}
+
+	/**
 	 * NFC again after lower casing: a J with a caron has no composed form, but
 	 * its lower case has one (U+01F0), and both must give the same key.
 	 */
