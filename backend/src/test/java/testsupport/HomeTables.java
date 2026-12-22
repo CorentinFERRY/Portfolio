@@ -1,7 +1,5 @@
 package testsupport;
 
-import java.util.List;
-
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
@@ -11,15 +9,14 @@ import org.springframework.jdbc.core.JdbcTemplate;
  */
 public final class HomeTables {
 
-	private static final List<String> TABLES = List.of("home_profile", "home_bubble", "home_step", "home_hobby");
-
 	private HomeTables() {
 	}
 
 	public static void clear(JdbcTemplate jdbcTemplate) {
-		for (String table : TABLES) {
-			jdbcTemplate.update("DELETE FROM " + table);
-		}
+		jdbcTemplate.update("DELETE FROM home_profile");
+		jdbcTemplate.update("DELETE FROM home_bubble");
+		jdbcTemplate.update("DELETE FROM home_step");
+		jdbcTemplate.update("DELETE FROM home_hobby");
 	}
 
 }

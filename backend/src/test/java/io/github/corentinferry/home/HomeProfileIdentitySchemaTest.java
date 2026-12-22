@@ -4,6 +4,7 @@ import java.sql.SQLException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -17,6 +18,7 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase.Replace;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -35,6 +37,10 @@ import static org.junit.jupiter.api.Assertions.fail;
 class HomeProfileIdentitySchemaTest {
 
 	private static final String NOT_NULL_VIOLATION = "23502";
+
+	private static final Set<String> COLUMNS = Set.of(
+			"id", "full_name", "status", "availability", "location", "title", "presentation",
+			"email", "github_url");
 
 	private final JdbcTemplate jdbcTemplate;
 
@@ -101,11 +107,20 @@ class HomeProfileIdentitySchemaTest {
 		return row;
 	}
 
+	/**
+	 * A named parameter without a value is refused, but a value without a
+	 * parameter would be ignored: hence the check of the column names.
+	 */
 	private void insert(Map<String, Object> row) {
-		String columns = String.join(", ", row.keySet());
-		String placeholders = String.join(", ", row.keySet().stream().map(column -> "?").toList());
-		jdbcTemplate.update("INSERT INTO home_profile (" + columns + ") VALUES (" + placeholders + ")",
-				row.values().toArray());
+		if (!COLUMNS.containsAll(row.keySet())) {
+			throw new IllegalArgumentException("unknown column in " + row.keySet());
+		}
+		new NamedParameterJdbcTemplate(jdbcTemplate).update(
+				"INSERT INTO home_profile (id, full_name, status, availability,"
+						+ " location, title, presentation, email, github_url)"
+						+ " VALUES (:id, :full_name, :status, :availability,"
+						+ " :location, :title, :presentation, :email, :github_url)",
+				row);
 	}
 
 	private static void assertAccepted(Executable insert) {

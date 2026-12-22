@@ -29,8 +29,6 @@ final class SeedStartup {
 	static final String FAKE_FILE = "--portfolio.home.seed.location=classpath:home/test-content.json";
 	static final String MISSING_FILE = "--portfolio.home.seed.location=classpath:home/absent.json";
 
-	private static final List<String> TABLES = List.of("home_profile", "home_bubble", "home_step", "home_hobby");
-
 	private final String url;
 
 	SeedStartup(String database) {
@@ -73,7 +71,11 @@ final class SeedStartup {
 
 	/** The number of rows of the profile, the bubbles, the steps and the main hobbies. */
 	String rows() {
-		return "rows " + TABLES.stream().map(table -> query("SELECT COUNT(*) FROM " + table).getFirst()).toList();
+		return "rows " + List.of(
+				query("SELECT COUNT(*) FROM home_profile").getFirst(),
+				query("SELECT COUNT(*) FROM home_bubble").getFirst(),
+				query("SELECT COUNT(*) FROM home_step").getFirst(),
+				query("SELECT COUNT(*) FROM home_hobby").getFirst());
 	}
 
 	/** One text per row, its columns separated by a bar. */

@@ -90,9 +90,11 @@ class HomeReadServiceAbsenceTest {
 	}
 
 	private List<Integer> rowCounts() {
-		return List.of("home_profile", "home_bubble", "home_step", "home_hobby").stream()
-				.map(table -> jdbcTemplate.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class))
-				.toList();
+		return List.of(
+				jdbcTemplate.queryForObject("SELECT COUNT(*) FROM home_profile", Integer.class),
+				jdbcTemplate.queryForObject("SELECT COUNT(*) FROM home_bubble", Integer.class),
+				jdbcTemplate.queryForObject("SELECT COUNT(*) FROM home_step", Integer.class),
+				jdbcTemplate.queryForObject("SELECT COUNT(*) FROM home_hobby", Integer.class));
 	}
 
 }
