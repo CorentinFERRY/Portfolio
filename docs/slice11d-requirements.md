@@ -366,3 +366,242 @@ The LinkedIn rule accepts a query, a fragment, a sub-path, a trailing slash
 and `%2F`, and, deduced from the bytecode without being run, an empty port
 (`https://linkedin.com:/in/x`). The GitHub rule refuses all of them. Whether
 the LinkedIn rule is tightened is decided in ADR 0021.
+
+# Slice 11d requirements traceability, group 3
+
+Date: 2026-12-22
+Slice: 11d (admin writes of the home content), group 3 (admin read of the home
+content, admin update of the profile, refusal without a profile)
+
+## Rule
+
+The rule of group 1 applies. Requirements are numbered R36 to R59 and
+mutations MW97 to MW156. Group 3 has five code and test commits: the update of
+the entity (1), the admin read (2), the admin update (3a), its leak tests (3b),
+the guards of the security and of the routes (4). Each mutation was written
+down, with its exact form, the classes run and the reds expected by name,
+before it was played. MW105, MW106 and MW108 were played twice, `a` on the
+entity test after commit 1, `b` on the endpoint test after commit 3b: 60
+numbers, 63 runs. Decisions will be recorded in ADR 0021 at the end of the
+slice.
+
+Short names used below: PU is `HomeProfileUpdateTest`, AT is
+`HomeReadServiceAdminTransactionTest`, AR is `AdminHomeReadEndpointTest`, AU is
+`AdminProfileUpdateEndpointTest`, AJ is `AdminProfileStrictJsonTest`, AL is
+`AdminProfileLeakTest`, AD is `AdminProfileDatabaseErrorLeakTest`, AS is
+`AdminHomeSecurityTest`, AC is `AdminHomeCorsTest`, AG is
+`AdminHomeRoutesGuardTest`, EP is `HomeEndpointTest`. A number in brackets is
+the index of a case of a parameterized test, a number after a colon a line of
+the test file. A is the stored profile, B the valid body sent to replace it.
+
+## Counts
+
+Backend, the 10 test classes added by group 3:
+
+| Class | `@Test` methods (grep) | `@ParameterizedTest` methods (grep) | Executed cases (Maven) |
+| --- | --- | --- | --- |
+| `home.HomeProfileUpdateTest` | 4 | 0 | 4 |
+| `home.HomeReadServiceAdminTransactionTest` | 1 | 0 | 1 |
+| `controller.AdminHomeReadEndpointTest` | 5 | 0 | 5 |
+| `controller.AdminProfileUpdateEndpointTest` | 6 | 4 | 42 |
+| `controller.AdminProfileStrictJsonTest` | 3 | 1 | 13 |
+| `controller.AdminProfileLeakTest` | 10 | 0 | 10 |
+| `controller.AdminProfileDatabaseErrorLeakTest` | 3 | 0 | 3 |
+| `controller.AdminHomeSecurityTest` | 6 | 0 | 6 |
+| `config.AdminHomeCorsTest` | 4 | 0 | 4 |
+| `controller.AdminHomeRoutesGuardTest` | 4 | 0 | 4 |
+| Group 3 total | 46 | 5 | 92 |
+
+Test support added: `testsupport.ProductionAdminToken`,
+`testsupport.AdminHomeRoutes`; `testsupport.AdminHttp` gained `put` and
+`putJson`. No existing test class changed.
+
+Whole backend suite (`./mvnw test`): `Tests run: 1656, Failures: 0, Errors: 0,
+Skipped: 0` followed by `BUILD SUCCESS`; 162 surefire reports. The group 3
+delta is 92 cases over the group 2 total of 1564 cases.
+
+## Requirements and observed mutations
+
+| # | Requirement | Test | Mutation observed red | State |
+| --- | --- | --- | --- | --- |
+| R36 | `GET /api/admin/home` answers 200, exactly `application/json`, with the public content plus the id of each bubble, step and main hobby, and neither position nor label key; the body is compared strictly | `AR#servesTheWholeContentWithIds` :111, :112, :113 | MW109, MW111, MW112, MW113, MW114, MW116, MW135, MW136, MW137, MW141, MW142, MW143, MW144, MW145 | Proven |
+| R37 | The five bubble groups are always there, in the display order, an empty group included as an empty array | `AR#servesTheWholeContentWithIds` :113, `AR#keepsAnEmptyGroup` :169, :170, :171 | MW109, MW110, MW111, MW112, MW113, MW114, MW116, MW135, MW136, MW137, MW141, MW142, MW143, MW144, MW145 | Proven |
+| R38 | An absent optional value is written as `null`, never left out; an ongoing step has no end | `AR#keepsEveryAbsentOptionalAsNull` :211, :212, :213 | MW109, MW110, MW112, MW113, MW116, MW135, MW136, MW137, MW144, MW145 | Proven |
+| R39 | Without a profile the admin read answers exactly 503 `profile_unavailable`, with empty tables and with rows in the other tables | `AR#answersUnavailableOnEmptyTables` :250, `AR#answersUnavailableWhenOnlyTheProfileIsMissing` :261 | MW115, MW144 (and MW124, by error) | Proven |
+| R40 | The four reads of `readForAdmin` run in one transaction, active, read-only and named after it | `AT#readsEverythingInTheReadOnlyTransaction` :84, :88 | MW117, MW131, MW141, MW142, MW143, MW145 | Proven |
+| R41 | The public answer still has no id | Existing tests, unchanged by group 3: `EP#servesTheWholeContent` :105, `EP#keepsEveryAbsentOptionalAsNull` :153, `EP#givesAnOngoingStepWithoutAnEnd` :194 | MW118 | Proven |
+| R42 | A valid `PUT /api/admin/home/profile` answers 204 without a body; each of the 12 values, all distinct and all different from the old ones, is read back by JDBC in its own column; the id stays 1, one row only | `AU#updatesEveryFieldInItsPlace` :125 | MW99, MW100, MW105b, MW106b, MW107, MW127 | Proven |
+| R43 | The values are stored normalized, by the rules of the constructor | `AU#storesNormalizedValues` :148 | MW99, MW100, MW105b, MW106b, MW107, MW127, MW148 | Proven |
+| R44 | An optional value `null` or left out clears the old one | `AU#clearsOptional` :159 (10 cases) | MW99, MW100, MW105b, MW106b, MW107, MW108b, MW127 | Proven |
+| R45 | A required value `null` or left out, the two enums included, gives 400 `invalid_content` with its field and the rule `missing`; the profile and the other tables are unchanged | `AU#refusesMissingRequired` :169 (14 cases) | MW97, MW107, MW132, MW133, MW135 | Proven |
+| R46 | A broken rule gives 400 `invalid_content` with the field and the rule, never the value; the profile and the other tables are unchanged | `AU#refusesBrokenRule` :181 (10 cases) | MW97, MW107, MW132, MW133, MW135 | Proven |
+| R47 | The body is read strictly on the real endpoint: unknown field, duplicate key, number for an enum, unknown enum, lower case enum, `""` for an enum, number for a text, empty body, `null` and `[]` give 400 `invalid_request`; the profile is unchanged | `AJ#refuses` :90 (10 cases) | MW98, MW135, MW146 | Proven, with a limit (see Limits) |
+| R48 | `application/merge-patch+json` is read strictly too; `text/plain` and a missing `Content-Type` give 400 `invalid_request`; the profile is unchanged | `AJ#readsMergePatchJsonStrictly` :96, `AJ#refusesTextPlain` :102, `AJ#refusesMissingContentType` :108 | MW98, MW123, MW135, MW146, MW147 | Proven, with a limit (see Limits) |
+| R49 | Without a profile, a valid body gives 503 and creates no row; an invalid content gives 503 too; an unreadable body gives 400 `invalid_request` | `AU#answersUnavailableWithAValidBody` :202, `AU#answersUnavailableBeforeTheContentRules` :211, `AU#refusesUnreadableBodyBeforeTheProfileCheck` :217 | MW101, MW102, MW103, MW124, MW134, MW135, MW146 | Proven |
+| R50 | The update of the entity is all or nothing: a refused value, the last one checked or the first one, changes no value; an accepted update changes the 12 values and keeps the id | `PU#updatesEveryValue` :33, :38, `PU#clearsEveryOptional` :48, :51, `PU#lastValidatedFieldInvalidChangesNothing` :62, `PU#firstValidatedFieldInvalidChangesNothing` :74 | MW104, MW105a, MW106a, MW108a, MW132, MW139, MW140 | Proven |
+| R51 | A write of the profile touches one table: bubbles, steps and main hobbies are the same row by row after an accepted and after a refused update | `AU#leavesTheOtherTablesUnchanged` :196 (2 cases) | MW97, MW126, MW127, MW133 | Proven |
+| R52 | Right after the update, `GET /api/home` and `GET /api/admin/home` both show the new values | `AU#bothReadsShowTheUpdate` :228 | MW99, MW100, MW105b, MW106b, MW107, MW127, MW135 | Proven |
+| R53 | With the production configuration and a real HTTP call, the fixed mixed-case witness of an unreadable body, of a broken rule and of a database error is in neither the answer nor the output; the refusal is proven by the status, the body and the unchanged profile | `AL#unreadableJsonLeaksNothing` :144, `AL#ruleViolationLeaksNothing` :156, `AD#databaseErrorLeaksNothing` :112 | MW97, MW98, MW99, MW100, MW107, MW125, MW128, MW132, MW135, MW146, MW151, MW153, MW154 | Proven |
+| R54 | A database error writes exactly one ERROR line, the fixed text with the SQLState; a 400 and a 503 write no line at WARN or ERROR; an accepted update and the admin read never write the content | `AL#unreadableJsonWritesNoWarnOrErrorLine` :164, `AL#ruleViolationWritesNoWarnOrErrorLine` :169, `AL#absentProfileWritesNoWarnOrErrorLine` :176, `AL#acceptedUpdateNeverLogsTheContent` :183, `AL#adminReadNeverLogsTheContent` :195, `AD#databaseErrorWritesOneErrorLine` :128; control `AL#warningsReachTheCapturedOutputAndTheirLevelIsRead` :139 | MW97, MW98, MW99, MW100, MW101, MW103, MW124, MW125, MW127, MW128, MW135, MW151, MW152, MW153; MW150 (control) | Proven |
+| R55 | Every route found under `/api/admin/home`, with GET, HEAD, POST, PUT, PATCH, DELETE and OPTIONS: 401 `unauthorized` without the cookie; 403 for an unsafe method without the CSRF token, with or without the cookie; each request carries a valid body, and the profile is unchanged | `AS#refusesWithoutCookie` :135, `AS#refusesWithoutCsrf` :151, `AS#refusesWithoutCookieAndCsrf` :167; non-emptiness `AS#routesAreNotEmpty` :119 and :125, :141, :157 | MW119, MW120, MW129 | Proven, with a limit (see Limits) |
+| R56 | A method a route is not meant to serve, sent with the cookie and the token, gives 405; the profile is unchanged | `AS#refusesUnmappedMethods` :191, non-emptiness :180; `AL#unmappedMethodIsRefused` :206 (real HTTP) | MW129, MW149 | Proven |
+| R57 | The security headers and `Cache-Control` are on the 200, 204, 400, 401, 403 and 503 answers of the admin home | `AS#everyAnswerCarriesTheSecurityHeaders` :210 | MW120, MW122 | Proven |
+| R58 | A listed origin gets a 403 without `Access-Control-Allow-Origin` on the GET and on the preflight of the PUT; a PUT from the same origin is served; the CORS configuration of both paths has no origin | `AC#listedOriginGetsNoAllowOrigin` :95, `AC#putPreflightFromListedOriginIsRefused` :106, `AC#adminCorsRuleCoversBothPaths` :141; positive witness `AC#sameOriginUpdateIsServed` :120 | MW121, MW155 | Proven, with a limit (see Limits) |
+| R59 | Every route under `/api/admin/home`, found in the handler mapping, is on a controller marked `@HomeContentWrites`; the type of every body is marked `@StrictJsonBody` and has no primitive component; the two routes of today are found | `AG#findsTheKnownRoutes` :61, `AG#everyRouteIsOnAMarkedController` :70, :78, `AG#everyBodyIsStrict` :85, :93, `AG#everyBodyHasNoPrimitive` :100, :106 | MW97, MW98, MW129, MW130, MW138, MW156 | Proven |
+
+The plan named one more test for R37, `keepsEveryGroupInDisplayOrder`: it was
+merged into `AR#servesTheWholeContentWithIds`, which compares the whole body in
+its order.
+
+## Mutations
+
+Numbers follow the order in which the mutations were written, not the order in
+which they were played. No number is missing. What was renumbered or replaced
+before being played:
+
+- MW117b of the plan, the second form of MW117, is MW131.
+- The plan announced an end at MW139 while its table stopped at MW130. MW131 to MW139 were then given to real mutations, and MW140 to MW156 were added later: MW140 after commit 1, MW141 to MW145 with commit 2, MW146 to MW154 with commits 3a and 3b, MW155 and MW156 with commit 4.
+- MW115 was first `orElse(null)`, which gave errors only; it is replaced by the form below, which gives failures.
+- The first expected reds of MW97, MW98, MW119 to MW122, MW129, MW130, MW138 and MW149 were written before the tests of commit 4 existed. They were replaced, before any of these mutations was played, by expected reds checked against the real tests. The table gives the observed ones.
+
+| # | Mutation | Classes run | Observed red | Verdict |
+| --- | --- | --- | --- | --- |
+| MW97 | `@HomeContentWrites` removed from `AdminHomeController` | AG, AU, AJ, AL, AD | AG :78; AU :169 [1] to [14], :181 [1] to [10], :196 [2] (500 of `/error`); AL :156, :169; AD :112, :128 (the ERROR line of Tomcat) | As announced, 30 failures; witness in the output on purpose (stack trace of Tomcat, the leak the advice prevents) |
+| MW98 | `@StrictJsonBody` removed from `AdminProfileRequest` | AG, AJ, AL, AU | AG :93; AJ :90 [1], [2], [3], [7], :96; AL :144, :164 (204, profile changed) | As announced, 8 failures |
+| MW99 | `@Transactional` removed from `updateProfile` | AU, AL, AD | AU :125, :148, :159 [1] to [10], :228 (204, A kept); AL :183; AD :112, :128 (204) | As announced, 16 failures |
+| MW100 | `@Transactional(readOnly = true)` on `updateProfile` | AU, AL, AD | The same 16 as MW99: nothing is flushed | As announced, 16 failures |
+| MW101 | An absent profile is created (`saveAndFlush`) instead of refused | AU, AL | AU :202 (204, one row), :211 (400); AL :176 (204) | As announced, 3 failures |
+| MW102 | The profile is required after the candidate is built | AU | AU :211 (400 instead of 503) | As announced, 1 failure |
+| MW103 | `orElse(null)` instead of `orElseThrow` in `requireProfile` | AU, AL | AU :202, :211 (500); AL :176 (500, ERROR line of Tomcat) | As announced, 3 failures |
+| MW104 | `update` checks and assigns value by value | PU | PU :62 (11 values already changed) | As announced, 1 failure |
+| MW105a | `copyFrom` leaves out the work rhythm | PU | PU :38, :51 | As announced, 2 failures |
+| MW105b | Same form | AU | AU :125, :148, :159 [1] to [10], :228 | As announced, 13 failures |
+| MW106a | `copyFrom` puts the LinkedIn link in the GitHub link | PU | PU :38 | As announced, 1 failure |
+| MW106b | Same form | AU | AU :125, :148, :159 [1] to [10], :228 | As announced, 13 failures |
+| MW107 | The controller swaps the title and the location | AU, AL, AD | AU :125, :148, :159 [1] to [10], :169 [7] to [10], :181 [2], [3], :228; AL :156 (field `profile.title`) | As announced, 20 failures |
+| MW108a | A `null` LinkedIn link keeps the old one in `copyFrom` | PU | PU :51 | As announced, 1 failure |
+| MW108b | Same form | AU | AU :159 [3], [4] | As announced, 2 failures |
+| MW109 | `readForAdmin` follows `BubbleGroup.values()` instead of the display order | AR | AR :113, :171, :213 | As announced, 3 failures |
+| MW110 | A group without a bubble is left out | AR | AR :171, :213 | As announced, 2 failures |
+| MW111 | The id of a bubble replaced by its position | AR | AR :113, :171 | As announced, 2 failures |
+| MW112 | `@JsonInclude(NON_NULL)` on the admin step | AR | AR :113, :213 | As announced, 2 failures |
+| MW113 | `position` added to the admin step | AR | AR :113, :213 | As announced, 2 failures |
+| MW114 | The label key served instead of the label | AR | AR :113, :171 | As announced, 2 failures |
+| MW115 | A fallback profile served instead of the refusal (`orElseGet`) | AR | AR :250, :261 (200) | As announced, 2 failures |
+| MW116 | `produces` with a charset on the admin GET | AR | AR :112, :170, :212 | As announced, 3 failures |
+| MW117 | `@Transactional` removed from `readForAdmin` | AT | AT :88 (no transaction) | As announced, 1 failure |
+| MW118 | `Long id` added to the step of the public answer (artificial) | EP | EP :105, :153, :194 (`Unexpected: id`) | As announced, 3 failures |
+| MW119 | `permitAll` for the PUT of the profile, before the protected paths | AS | AS :135 (204, profile B) | As announced, 1 failure |
+| MW120 | The CSRF check ignores `/api/admin/home/**` | AS | AS :151 (PUT 204, the others 405), :167 (401), :210 (204 instead of 403) | As announced, 3 failures |
+| MW121 | `/api/admin/home/**` registered with the CORS configuration of `/api/**`, before `/api/admin/**` | AC | AC :95 (200, origin allowed), :141 | As announced, 2 failures |
+| MW122 | `X-Frame-Options` disabled | AS | AS :210 (the six answers) | As announced, 1 failure |
+| MW123 | The strict converter reads `application/json` only | AJ | AJ :96 (204, read by the converter of Boot) | As announced, 1 failure |
+| MW124 | `HomeUnavailableAdvice` limited to `HomeController` | AR, AU, AL | 3 failures: AU :202, :211 (500), AL :176; 2 errors: AR :250, :261 (`ServletException` under MockMvc) | As announced, 3 failures and 2 errors |
+| MW125 | The controller writes the body at WARN (artificial) | AL, AD | AL :156, :169, :176, :183; AD :112, :128 | As announced, 6 failures; witness in the output on purpose |
+| MW126 | The service also deletes the bubbles after the update (artificial) | AU | AU :196 [1] | As announced, 1 failure |
+| MW127 | The PUT answers 200 with the body received | AU, AL | AU :125, :148, :159 [1] to [10], :196 [1], :228; AL :183 | As announced, 15 failures |
+| MW128 | Test mutation: the `ALTER` line of AD replaced by an empty line | AD | AD :112, :128 (204); fingerprint of AD equal before and after | As announced, 2 failures |
+| MW129 | Test support mutation: `AdminHomeRoutes` looks for `/api/admin/homex` | AG, AS | AG :61, :70, :85, :100; AS :119, :125, :141, :157, :180; fingerprints equal before and after | As announced, 9 failures |
+| MW130 | The GET moved to a separate controller without the marker | AG | AG :78 | As announced, 1 failure |
+| MW131 | `readOnly = false` on `readForAdmin` (MW117b of the plan) | AT | AT :88 | As announced, 1 failure |
+| MW132 | MW104 with `noRollbackFor = ContentRuleViolation.class` on `updateProfile` | PU, AU, AL | PU :62; AU :169 [3] to [14], :181 [2] to [10] (same 400, profile changed in part); AL :156 | As announced, 23 failures |
+| MW133 | The bubbles deleted before the candidate is built, with the same `noRollbackFor` | AU | AU :169 [1] to [14], :181 [1] to [10], :196 [1], [2] | As announced, 26 failures |
+| MW134 | An absent profile is created, then refused, with `noRollbackFor = HomeUnavailableException.class` (artificial) | AU | AU :202 (503 with one row), :211 (400) | As announced, 2 failures |
+| MW135 | A `@ModelAttribute` method writes a fixed profile before the body is read (artificial) | AJ, AU, AR, AL | AJ :90 [1] to [10], :96, :102, :108; AU :169 [1] to [14], :181 [1] to [10], :217, :228; AR :113, :171, :213; AL :144, :156, :195 | 45 failures instead of the 44 announced: AU :228 was left out of the announcement (accepted, see Decisions) |
+| MW136 | The id of a step replaced by its position | AR | AR :113, :213 | As announced, 2 failures |
+| MW137 | The id of a main hobby replaced by its position | AR | AR :113, :213 | As announced, 2 failures |
+| MW138 | `int revision` added to `AdminProfileRequest` | AG | AG :106 | As announced, 1 failure |
+| MW139 | `update` assigns the 12 raw values, then builds the candidate that checks them | PU | PU :62, :74 | As announced, 2 failures |
+| MW140 | `update` swaps the location and the email in the call of the constructor | PU | PU :33, :48, :62 | Added after the crossing of commit 1, which showed PU :33 and :48 never red; as announced, 3 failures |
+| MW141 | Bubbles read by `findAll()`, unsorted | AR, AT | AR :113, :171; AT :88 | As announced, 3 failures |
+| MW142 | Steps read by `findAll()`, unsorted | AR, AT | AR :113; AT :88 | As announced, 2 failures |
+| MW143 | Main hobbies read by `findAll()`, unsorted | AR, AT | AR :113; AT :88 | As announced, 2 failures |
+| MW144 | The admin GET mapped to `/api/admin/home/content` | AR | AR :111, :169, :211, :250, :261 (404) | As announced, 5 failures |
+| MW145 | `readForAdmin` refuses a present profile | AR, AT | AR :111, :169, :211 (503); AT :84 | As announced, 4 failures |
+| MW146 | `HttpMessageNotReadableException` removed from `InvalidRequestAdvice` | AU, AJ, AL | AU :217; AJ :90 [1] to [10], :96; AL :144 (400 with the body of `/error`) | 13 failures instead of the 12 announced: AJ :96 was left out of the announcement (accepted, see Decisions) |
+| MW147 | `HttpMediaTypeNotSupportedException` removed from `InvalidRequestAdvice` | AJ | AJ :102, :108 (415) | As announced, 2 failures |
+| MW148 | `update` builds the candidate, then assigns the raw values | AU, PU | AU :148 | As announced, 1 failure |
+| MW149 | The PUT of the profile also mapped to POST | AL, AS | AL :206, AS :191 (POST 204, profile B) | As announced, 2 failures |
+| MW150 | The logger of the controllers set to ERROR in `application.yml` | AL | AL :139 | As announced, 1 failure |
+| MW151 | `InvalidRequestAdvice` writes the message of the exception at WARN (artificial) | AL | AL :144, :164 | As announced, 2 failures; witness in the output on purpose |
+| MW152 | `readForAdmin` writes its answer at INFO (artificial) | AL | AL :195 | As announced, 1 failure; witness in the output on purpose |
+| MW153 | The ERROR line of `HomeContentWriteAdvice` holds the message of the root cause | AD | AD :112, :128 | As announced, 2 failures; witness in the output on purpose |
+| MW154 | The 500 answer holds the message of the root cause | AD | AD :112 (`in the answer: true`) | As announced, 1 failure; witness in the answer on purpose |
+| MW155 | `/api/admin/home/**` registered with the listed origins for GET and PUT, before `/api/admin/**` | AC | AC :95, :106 (200, origin allowed), :141 | As announced, 3 failures |
+| MW156 | Test support mutation: `AdminHomeRoutes` takes every path that starts with `/api/admin/home` | AG | AG :78 (the unmarked probe); fingerprints equal before and after | As announced, 1 failure |
+
+Under MW119, MW120 and MW149, the requests sent to the profile route after the
+accepted write show profile B too, in the same assertion: the test stores
+profile A once, before its loop. The statuses of these requests do not change.
+
+## Decisions
+
+The plan was approved with its five design points and its ten questions:
+
+- D1: the refusal without a profile is `HomeContentWriteService.requireProfile()`, private, which raises the existing `HomeUnavailableException`. The next writes of the home content go in the same service. `HomeUnavailableAdvice` stays the only source of the 503.
+- D2: order of the refusals: unreadable JSON (400), then absent profile (503), then content rule (400).
+- D3: one controller, `AdminHomeController`, marked `@HomeContentWrites`, for the GET and the PUT, so that a database error of the read is handled like the one of a write.
+- D4: `AdminHomeResponse` shares no record with `HomeResponse`, so that an id added for the admin cannot reach the public answer.
+- D5: `HomeProfile.update` builds a candidate with the constructor, which checks everything, then copies its 12 values without the id. The rules and their order stay written once.
+- Q1: a bubble group is served as `{"group", "bubbles": [{"id", "label"}]}`.
+- Q2: the request record is in `controller`, and the service takes 12 parameters, like the constructor.
+- Q3: `putJson` is added to `testsupport.AdminHttp`, not written locally.
+- Q4: `testsupport.ProductionAdminToken` serves AL and AD only; the two older copies stay as a debt.
+- Q5: the read-only transaction of the admin read has its own test, AT.
+- Q6: a method that is not mapped gives 405.
+- Q7: the database error comes from an `ALTER` of the location column, in an in-memory database that only AD uses.
+- Q8: names `AdminHomeController`, `AdminProfileRequest`, `AdminHomeResponse` and `HomeContentWriteService`.
+- Q9: the keys of the PUT are those of the public profile.
+- Q10: D5 is done with the candidate, not by rewriting the constructor.
+
+Decisions taken during the group:
+
+- The bubbles, steps and main hobbies of AR are inserted by JDBC with fixed ids, different from the positions and between kinds, instead of being read back: the expected bodies are written in full.
+- Commit 3 of the plan was split: 3a holds the PUT with AU and AJ, 3b the leak tests AL and AD. Their mutations were played after 3b, with one crossing.
+- The 405 was observed over real HTTP, with the production configuration and a valid cookie and token, before AL :206 was written. The security configuration did not change.
+- AL :156 expects `witness in the refusal: false`: a `ContentRuleViolation` names the field and the rule, never the value. What could leak there is the body, written by a log line (MW125).
+- 56 reds in unchanged tests, not 59: EP was changed by group 2, so its three reds under MW118 fall on assertions of the slice.
+- MW135 (AU :228) and MW146 (AJ :96) each gave one red that was not announced. Both have the cause of the announced reds of the same mutation; the announcement was wrong, not the test nor the code. Under MW135 the admin read rewrites the profile before it answers; under MW146 the merge-patch body is refused by the same exception as the ten cases of AJ :90.
+- Rule since then, kept for group 4: a red that was not announced is noted, and the run goes on, when it has the cause of the announced reds of the same mutation and falls on an assertion another mutation has already turned red. A failure instead of an error, or the reverse, with the same number, cases and cause, is noted too. Any other difference stops the run.
+
+## Crossing
+
+Crossing of every assertion added by the slice so far (groups 1 to 3) with the
+reds of the 159 runs: 156 assertions (89 of groups 1 and 2, 67 of group 3), 149
+seen red by an assertion failure, 0 seen red by an error only, 7 never red, 0
+red outside an assertion. 56 reds fell in tests that the slice did not change,
+the same as at the end of group 2. 7 errors are not counted: the 5 of group 2
+(3 of MW72, 1 of MW83, 1 of MW84) and the 2 of MW124. Within group 3, a witness
+was found only where a mutation prints it on purpose (MW97, MW125, MW151, MW152
+and MW153 in the output, MW154 in the answer), never in a failure message.
+
+The 7 assertions never red, by file and line:
+
+| Assertion | Test | Why it is never red |
+| --- | --- | --- |
+| `HomeWriteErrorLeakTest.java:98` | `productionWarningsReachTheCapturedOutput` | Control of group 1: a WARN line written by the test reaches the captured output |
+| `StrictJsonBodyEndpointTest.java:73` | `validBodyIsRead` | Control of group 1: a valid marked body gives 204, so the refusals have no other cause |
+| `StrictJsonLoginTest.java:55` | `validLoginAnswersNoContent` | Control of group 1: the valid login that R16 compares to |
+| `StrictJsonBodyLeakTest.java:96` | `warningsReachTheCapturedOutputAndTheirLevelIsRead` | Control of group 1: a WARN line is captured and its level is read |
+| `AdminProfileLeakTest.java:125` | `usesItsOwnInMemoryDatabase` | Precondition: the class uses its own in-memory database. A mutation of the address could reach the local database file |
+| `AdminProfileDatabaseErrorLeakTest.java:103` | `usesItsOwnInMemoryDatabase` | Precondition, for the same reason: the `ALTER` must never reach the local database file |
+| `AdminHomeCorsTest.java:120` | `sameOriginUpdateIsServed` | Positive witness: a request from the same origin is not CORS, so no mutation of the CORS configuration changes it |
+
+## Limits
+
+- Two admin tabs: the last PUT wins, without a warning (no version, no `If-Match`).
+- The PUT replaces the whole profile: a client that leaves out an optional value clears it. This is wanted (R44).
+- The database error of AD comes from a column shortened by `ALTER`. With the real schema the content rules are stricter than the columns, so this error is not expected through this endpoint.
+- The body of the 405 comes from the `/error` page of Boot, not from an advice of the application. Under MockMvc it is empty; AL :206 proves it over real HTTP.
+- HEAD on a GET route and OPTIONS on every route are served by Spring by default. AS checks that they are refused without the cookie, and does not try them as unmapped methods.
+- "Profile unchanged" in AJ is isolated by MW135 only, which is artificial: the refusal comes while the body is read, before any code of the endpoint.
+- "Profile unchanged" in AS is not isolated by any mutation: the refusal comes in the security filters. MW119 and MW120 change the status and the profile in the same assertion.
+- `AdminHomeCorsTest.java:120` is a positive witness, never red.
+- The admin read runs at the default isolation, like the public one: its transaction does not give one view of the four tables, and an old profile may be read with new bubbles.
+- R59 guards the routes under `/api/admin/home` only, not every controller of the application.
+
+## Debt
+
+- `adminToken()` is still copied between `HomeWriteErrorLeakTest` and `StrictJsonBodyLeakTest` (group 1). `testsupport.ProductionAdminToken` could replace both; it is done only if one of them changes for another reason.
+- `testsupport.HomeTables.clear` and the lists of columns built by concatenation in the schema tests: fixed at the closing of the slice, in group 5.
+- AS sends its requests to the paths as they are declared. A route with a variable, in group 4, will need an example value for each variable, and a test that fails when a variable has none. Each new route must also be declared in `INTENDED`, the methods AS expects; otherwise `AS#refusesUnmappedMethods` fails.
