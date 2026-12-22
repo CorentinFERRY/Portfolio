@@ -605,3 +605,332 @@ The 7 assertions never red, by file and line:
 - `adminToken()` is still copied between `HomeWriteErrorLeakTest` and `StrictJsonBodyLeakTest` (group 1). `testsupport.ProductionAdminToken` could replace both; it is done only if one of them changes for another reason.
 - `testsupport.HomeTables.clear` and the lists of columns built by concatenation in the schema tests: fixed at the closing of the slice, in group 5.
 - AS sends its requests to the paths as they are declared. A route with a variable, in group 4, will need an example value for each variable, and a test that fails when a variable has none. Each new route must also be declared in `INTENDED`, the methods AS expects; otherwise `AS#refusesUnmappedMethods` fails.
+
+# Slice 11d requirements traceability, group 4
+
+Date: 2026-12-23
+Slice: 11d (admin writes of the home content), group 4 (admin creation, rename,
+deletion and ordering of the bubbles)
+
+## Rule
+
+The rule of group 1 applies. Requirements are numbered R60 to R90 and mutations
+MW157 to MW259. Group 4 has nine code and test commits: the entity (C1), the
+limit of a group (C2), the routes declared in one place (C2b), the creation
+(C3), the rename (C4), the deletion (C5), the ordering (C6), the strict JSON and
+leak tests (C7), the security tests (C8). Each mutation was written down, with
+its exact form, the classes run and the reds expected by name, before it was
+played. Two mutations were replayed: MW129 of group 3 after C2b, and MW211 after
+C7. 103 numbers, 103 runs kept. Decisions will be recorded in ADR 0021 at the
+end of the slice.
+
+Short names used below: BU is `HomeBubbleUpdateTest`, BG is
+`HomeBubblesGroupTest`, SL is `HomeSeedReaderLimitTest`, SS is
+`HomeSeederLimitTest`, BC is `AdminBubbleCreateEndpointTest`, BR is
+`AdminBubbleRenameEndpointTest`, BE is `AdminHomeRouteExamplesTest`, BN is
+`AdminBubbleUniqueNetTest`, BD is `AdminBubbleDeleteEndpointTest`, BF is
+`AdminBubbleDeleteFailureTest`, BO is `AdminBubbleOrderEndpointTest`, BJ is
+`AdminBubbleStrictJsonTest`, BK is `AdminBubbleLeakTest`, BX is
+`AdminBubbleDatabaseErrorLeakTest`, BS is `AdminBubbleSecurityTest`. Older
+classes: HB is `HomeBubblesTest`, HL is `HomeBubblesLeakTest`, SR is
+`HomeSeedReaderTest`, AS is `AdminHomeSecurityTest`, AC is `AdminHomeCorsTest`,
+AG is `AdminHomeRoutesGuardTest`. A number in brackets is the index of a case of
+a parameterized test, a number after a colon a line of the test file.
+
+The routes, all under `/api/admin/home`:
+
+| Route | Body | Accepted |
+| --- | --- | --- |
+| `POST /bubbles` | `group`, `label` | 201 with the id and the normalized label |
+| `PUT /bubbles/{id}` | `label` | 204 |
+| `DELETE /bubbles/{id}` | none | 204 |
+| `PUT /bubbles/groups/{group}/order` | `ids`, all the ids of the group | 204 |
+
+## Counts
+
+Backend, the 15 test classes added by group 4:
+
+| Class | `@Test` methods (grep) | `@ParameterizedTest` methods (grep) | Executed cases (Maven) |
+| --- | --- | --- | --- |
+| `home.HomeBubbleUpdateTest` | 4 | 0 | 4 |
+| `home.HomeBubblesGroupTest` | 0 | 2 | 6 |
+| `home.HomeSeedReaderLimitTest` | 2 | 1 | 7 |
+| `home.HomeSeederLimitTest` | 2 | 0 | 2 |
+| `controller.AdminBubbleCreateEndpointTest` | 10 | 4 | 25 |
+| `controller.AdminBubbleRenameEndpointTest` | 9 | 5 | 31 |
+| `controller.AdminHomeRouteExamplesTest` | 1 | 0 | 1 |
+| `controller.AdminBubbleUniqueNetTest` | 3 | 1 | 5 |
+| `controller.AdminBubbleDeleteEndpointTest` | 3 | 4 | 19 |
+| `controller.AdminBubbleDeleteFailureTest` | 2 | 0 | 2 |
+| `controller.AdminBubbleOrderEndpointTest` | 3 | 7 | 33 |
+| `controller.AdminBubbleStrictJsonTest` | 0 | 1 | 9 |
+| `controller.AdminBubbleLeakTest` | 2 | 3 | 18 |
+| `controller.AdminBubbleDatabaseErrorLeakTest` | 4 | 0 | 4 |
+| `controller.AdminBubbleSecurityTest` | 1 | 4 | 29 |
+| Group 4 total | 46 | 32 | 195 |
+
+Test support added: `testsupport.HiddenBubbles` and `home.SeedBubbles`;
+`testsupport.AdminHttp` gained `delete`; `testsupport.AdminHomeRoutes` gained
+`INTENDED`, moved from AS, and an example value for each path variable. AS is
+the only existing test class changed: it reads both from there, and its
+assertions did not change.
+
+Whole backend suite (`./mvnw test`): `Tests run: 1851, Failures: 0, Errors: 0,
+Skipped: 0` followed by `BUILD SUCCESS`; 177 surefire reports. The group 4
+delta is 195 cases and 15 reports over the group 3 total of 1656 cases and 162
+reports. Of the 195 cases, 193 were seen red by an assertion failure; the other
+two are the preconditions BK :114 and BX :115.
+
+## Requirements and observed mutations
+
+The mutation column holds every mutation of group 4 that turned an assertion of
+the row red, except for R84, which holds only the four that touch another table.
+The assertions of AS and AG also have mutations of group 3.
+
+| # | Requirement | Test | Mutation observed red | State |
+| --- | --- | --- | --- | --- |
+| R60 | Renaming a bubble is all or nothing: the label and its key change together, normalized; a refused label changes no value | `BU#renamesLabelAndKey` :28, `BU#refusedLabelChangesNothing` :37 | MW157, MW158 | Proven |
+| R61 | Moving a bubble is all or nothing: the position changes; a refused position changes no value | `BU#movesToThePosition` :45, `BU#refusedPositionChangesNothing` :53 | MW159, MW160 | Proven |
+| R62 | One rule tells a duplicate, for the initial content and for the admin writes: same group and same label key | `BG#tellsADuplicate` :26 (3 cases) | MW165, MW235, MW236 | Proven |
+| R63 | One rule tells whether a group is full: 19 and 20 bubbles fit, 21 do not | `BG#fitsInAGroup` :43 (3 cases) | MW161, MW162, MW237 | Proven |
+| R64 | The initial content follows this limit group by group, and the refusal names the group; an absent group is still refused as missing | `SL#acceptsTwentyInEveryGroup` :26, `SL#refusesTwentyOneInAGroup` :40 (5 cases), `SL#refusesANullGroup` :46 | MW161, MW162, MW163, MW164, MW235, MW236, MW237, MW239 | Proven |
+| R65 | An initial content with 21 bubbles in one group stops the startup and saves nothing; no refused label is in the exception nor in the output | `SS#refusesToStart` :49, `SS#refusalLeaksNothing` :64 | MW161, MW163, MW166, MW237, MW238 | Proven |
+| R66 | A valid POST answers 201 with the id and the label, and stores the bubble after the last position of its group, gaps included, or at 0 in an empty group | `BC#createsAtTheEnd` :118, `BC#appendsAfterAGap` :130, `BC#createsTheFirst` :138 | MW167, MW168, MW174, MW225 | Proven |
+| R67 | The label is stored and answered normalized | `BC#storesNormalizedLabel` :147 | MW173, MW174, MW225 | Proven |
+| R68 | On the POST, a broken rule, a missing group included, gives 400 `invalid_content` with the field and the rule, never the value; nothing is stored | `BC#refusesBrokenRule` :156 (7 cases) | MW220, MW240 | Proven |
+| R69 | On the POST, a label already in the group, whatever its case, gives 409 `duplicate_bubble`; the same label in another group is accepted | `BC#refusesDuplicate` :163 (2 cases), `BC#duplicateInAFullGroupIsADuplicate` :172, `BC#acceptsTheSameLabelInAnotherGroup` :180 | MW169, MW174, MW204, MW206, MW208, MW220, MW223, MW225, MW241, MW242 | Proven |
+| R70 | The twentieth bubble of a group is accepted; with 20 or 21 already there, the POST gives 409 `limit_reached` and stores nothing; a full group does not block the others | `BC#respectsTheLimit` :193 (3 cases), `BC#fullGroupDoesNotBlockTheOthers` :204 | MW168, MW170, MW171, MW172, MW174, MW176, MW177, MW220, MW225 | Proven |
+| R71 | Order of the refusals of the POST: unreadable body, absent profile, content, duplicate, limit | `BC#duplicateInAFullGroupIsADuplicate` :172, `BC#brokenRuleInAFullGroupIsABrokenRule` :213, `BC#answersUnavailableFirst` :223 (3 cases), `BC#refusesUnreadableBodyBeforeTheProfileCheck` :232 | MW169, MW175, MW204, MW206, MW208, MW220, MW232, MW241, MW242, MW243 | Proven, with a limit (see Limits) |
+| R72 | A valid PUT of a bubble answers 204 without a body and changes the label and its key only, normalized; the limit does not apply to a full group | `BR#renamesInPlace` :122, `BR#storesNormalizedLabel` :129, `BR#renamesInAFullGroup` :143 | MW179, MW185, MW186, MW224, MW226 | Proven |
+| R73 | A bubble is not its own duplicate: a change of case only, or the same label, is accepted | `BR#acceptsACaseChangeOfItsOwnLabel` :149, `BR#acceptsTheSameLabel` :156 | MW178, MW179, MW185, MW186, MW226 | Proven |
+| R74 | A rename to the label of another bubble of the group, placed before or after, gives 409 `duplicate_bubble`; a label of another group is accepted | `BR#refusesDuplicateOfAnother` :163 (2 cases), `BR#acceptsALabelOfAnotherGroup` :169 | MW179, MW185, MW186, MW206, MW208, MW223, MW226 | Proven |
+| R75 | On the PUT, a broken rule gives 400 `invalid_content` with the field and the rule, never the value; nothing changes | `BR#refusesBrokenRule` :177 (5 cases) | MW186 | Proven, with a limit (see Limits) |
+| R76 | On the PUT and the DELETE, only the exact writing of a positive long is an id, otherwise 400 `invalid_request`; an id that no bubble has gives 404 `bubble_not_found`; nothing changes | `BR#refusesInvalidId` :185 (8 cases), `BR#refusesUnknownId` :193 (3 cases), `BD#refusesInvalidId` :149 (8 cases), `BD#refusesUnknownId` :156 (2 cases) | MW180, MW181, MW182, MW183, MW184, MW247, MW248 | Proven |
+| R77 | Order of the refusals of the PUT and of the DELETE: unreadable body or invalid id, absent profile, unknown id, then for the PUT content and duplicate | `BR#refusesUnknownId` :193, `BR#answersUnavailableFirst` :203 (4 cases), `BR#refusesInvalidIdBeforeTheProfileCheck` :211, `BR#refusesUnreadableBodyFirst` :219, `BD#answersUnavailableFirst` :165 (2 cases), `BD#refusesInvalidIdBeforeTheProfileCheck` :173 | MW180, MW181, MW184, MW188, MW194, MW229, MW230, MW233, MW247 | Proven, with a limit (see Limits) |
+| R78 | A valid DELETE answers 204 without a body and gives the other bubbles of the group the positions 0 to n-1, in the same order, gaps included; the other groups keep theirs | `BD#deletesAndRenumbers` :127 (4 cases), `BD#renumbersAGroupWithGaps` :142 | MW189, MW190, MW191, MW192, MW227, MW250 | Proven |
+| R79 | The deletion and the renumbering are one transaction: a renumbering refused by the database gives 500 and keeps the bubble and every position | `BF#failedRenumberingKeepsTheBubble` :119 | MW189, MW193, MW250 | Proven |
+| R80 | A valid order answers 204 without a body and gives the group the positions 0 to n-1 in the order of the ids; the order already stored is accepted and closes the gaps; an empty list is accepted for an empty group | `BO#ordersTheGroup` :127 (3 cases), `BO#keepsTheSameOrder` :134 (2 cases), `BO#acceptsAnEmptyListForAnEmptyGroup` :140 | MW199, MW203, MW228, MW256 | Proven |
+| R81 | A list that is not exactly the group (unknown id, missing one, id of another group, empty list) gives 409 `stale_order`; no position changes | `BO#refusesStaleList` :147 (7 cases) | MW195, MW196, MW201, MW203, MW254 | Proven |
+| R82 | An unusable list (absent, `null`, `null` element, text, decimal, zero, negative, repeated id, unreadable JSON) or a group that is not an exact code gives 400 `invalid_request`, before the absent profile; the absent profile is answered before `stale_order` | `BO#refusesMalformedList` :154 (9 cases), `BO#refusesInvalidGroup` :161 (4 cases), `BO#refusesMalformedBeforeTheProfileCheck` :170 (3 cases), `BO#refusesInvalidGroupBeforeTheProfileCheck` :178, `BO#answersUnavailableBeforeStale` :187 (2 cases) | MW197, MW198, MW200, MW202, MW211, MW231, MW234, MW251, MW252, MW253, MW255 | Proven |
+| R83 | Right after each write, `GET /api/home` and `GET /api/admin/home` both show the change | `BC#bothReadsShowTheChange` :241, `BR#bothReadsShowTheChange` :228, `BD#bothReadsShowTheChange` :181, `BO#bothReadsShowTheChange` :195 | MW168, MW174, MW179, MW185, MW186, MW189, MW190, MW191, MW192, MW199, MW225, MW227, MW228, MW256 | Proven |
+| R84 | A write of the bubbles touches one table: profile, steps and main hobbies are the same row by row | The rows of the four tables are part of every assertion of BC, BR, BD and BO, except `BC#bothReadsShowTheChange` and `BR#bothReadsShowTheChange`; among them `BC#createsAtTheEnd` :118, `BR#renamesInPlace` :122, `BD#deletesAndRenumbers` :127, `BO#ordersTheGroup` :127 | MW225, MW226, MW227, MW228 | Proven |
+| R85 | The Java check refuses a duplicate first; when it saw nothing, the unique constraint refuses it with the same 409 `duplicate_bubble`, on the creation and on the rename | `BN#javaRefusesFirst` :95 (2 cases), `BN#databaseRefusesTheCreation` :104, `BN#databaseRefusesTheRename` :114; control `BN#spyReachesTheDatabase` :123 | MW204, MW205, MW206, MW207, MW216, MW246; MW244 (control) | Proven |
+| R86 | The three bodies are read strictly on the real routes: unknown field, repeated key, number for an enum, number for a text give 400 `invalid_request`; nothing changes | `BJ#refuses` :90 (9 cases), `AG#everyBodyIsStrict` :93 | MW209, MW210, MW211 | Proven |
+| R87 | With the production configuration and real HTTP, what the client sent, in the path or in the body, is in neither the answer nor the output, and a refusal writes no line at WARN or ERROR; an accepted write never logs the content | `BK#refusalLeaksNothing` :136 (7 cases), `BK#refusalWritesNoLine` :151 (7 cases), `BK#acceptedWriteNeverLogsTheContent` :163 (2 cases); control `BK#warningsReachTheCapturedOutputAndTheirLevelIsRead` :124 | MW209, MW212, MW213; MW257 (control) | Proven, with a limit (see Limits) |
+| R88 | A creation refused by the database shows no value, in the answer or in the output: 500 `internal_error` with one ERROR line, the fixed text with the SQLState, or 409 from the unique constraint; a failed deletion does not write the labels it has read | `BX#databaseErrorLeaksNothing` :127, `BX#databaseErrorWritesOneErrorLine` :140, `BX#uniqueNetLeaksNothing` :155, `BF#failedRenumberingLeaksNothing` :129 | MW189, MW214, MW215, MW249, MW250 | Proven, with a limit (see Limits) |
+| R89 | The four routes serve a valid request with the cookie and the token; without the cookie they give one same 401, whatever the body, the path and the existence of the id; without the token, 403; a listed origin and its preflight, 403 without any CORS permission; the tables are unchanged after each refusal; a route without its valid request here fails | `BS#acceptsWithCookieAndCsrf` :136 (4 cases), `BS#refusesWithoutCookie` :143 (12 cases), `BS#refusesWithoutCsrf` :150 (4 cases), `BS#listedOriginIsRefused` :161 (8 cases), `BS#coversEveryBubbleRoute` :173; `AS#refusesWithoutCookie` :135, `AS#refusesWithoutCsrf` :151, `AS#refusesWithoutCookieAndCsrf` :167, `AS#refusesUnmappedMethods` :191; `AG#everyRouteIsOnAMarkedController` :78 | MW217, MW218, MW219, MW220, MW221, MW222, MW258, MW259 | Proven, with a limit (see Limits) |
+| R90 | Every path variable of the admin home routes has an example value, so that the guards request a real route | `BE#everyVariableHasAnExample` :48 (non-emptiness), :59 | MW187, MW221, MW245 | Proven |
+
+## Mutations
+
+No number is missing. The numbers do not follow the order of the runs:
+
+- MW222, planned with the security tests, was played after C2b, which it concerns.
+- MW204 to MW208 and MW216 were planned with the leak tests; they were played after C4, on BN and the two endpoint tests.
+- MW211 was moved forward from C7 to C6, because MW253 proves the form of the 400 only, not the strict reading.
+- MW240 to MW259 were added to the plan, each before it was played, most of them for an assertion or a case that nothing turned red.
+- MW160 changed its form before it was played: an empty `moveTo` would also have turned BU :53 red.
+
+Replays:
+
+- MW129 (group 3), after C2b changed `AdminHomeRoutes`, the file it mutates: the same 9 reds as in group 3, with the same messages: AG :61, :70, :85, :100; AS :119, :125, :141, :157, :180.
+- MW211, first played after C6 on BO only: 2 failures, BO :154 [4], [5]. Replayed after C7 on BJ, AG and BO: 5 failures. The table gives the replay.
+
+The logs and reports of the replaced runs are kept apart and are not in the
+crossing.
+
+| # | Mutation | Classes run | Observed red | Verdict |
+| --- | --- | --- | --- | --- |
+| MW157 | `rename` does not assign the label key | BU | BU :28 | As announced, 1 failure |
+| MW158 | `rename` assigns the raw label before the check | BU | BU :37 | As announced, 1 failure |
+| MW159 | `moveTo` assigns the raw position before the check | BU | BU :53 | As announced, 1 failure |
+| MW160 | `moveTo` checks and does not assign | BU | BU :45 | As announced, 1 failure |
+| MW161 | Limit of 21 | BG, SL, SS, HB, HL | BG :43 [3]; SL :40 [1] to [5]; SS :49, :64 | As announced, 8 failures |
+| MW162 | Limit of 19 | BG, SL, SS, HB, HL | BG :43 [2]; SL :26, :40 [2] to [5] | As announced, 6 failures |
+| MW163 | The limit removed from `HomeSeedReader` | BG, SL, SS, HB, HL | SL :40 [1] to [5]; SS :49, :64 | As announced, 7 failures |
+| MW164 | The reader counts the bubbles of all the groups read so far | BG, SL, SS, HB, HL | SL :26, :40 [3], [4], [5] | As announced, 4 failures |
+| MW165 | `holdsDuplicate` never finds one | BG, SL, SS, HB, HL | BG :26 [1]; HB :27, :32, :37; HL :39, :54, :64, :71 | As announced, 8 failures |
+| MW166 | The reader prints the refused labels (artificial) | BG, SL, SS, HB, HL | SS :64 | As announced, 1 failure; witness in the output on purpose |
+| MW167 | Position = number of bubbles, not last position + 1 | BC | BC :130 | As announced, 1 failure |
+| MW168 | The new bubble stays at position 0 | BC | BC :118, :130, :193 [1], :204, :241 | As announced, 5 failures |
+| MW169 | The limit checked before the duplicate | BC | BC :172 (`limit_reached`) | As announced, 1 failure |
+| MW170 | The limit removed from the creation | BC | BC :193 [2], [3] (201) | As announced, 2 failures |
+| MW171 | `fitsInGroup` refuses 21 only | BC, BG | BC :193 [3] (201) | As announced, 1 failure |
+| MW172 | The limit counts the whole table | BC | BC :193 [1], :204 (409) | As announced, 2 failures |
+| MW173 | The answer holds the label as received | BC | BC :147 | As announced, 1 failure |
+| MW174 | The creation answers 200 | BC | BC :118, :130, :138, :147, :180, :193 [1], :204, :241 | As announced, 8 failures |
+| MW175 | The bubble is built before the profile is required | BC | BC :223 [2] (400) | As announced, 1 failure |
+| MW176 | The bubble is saved before the limit is checked, with `noRollbackFor = BubbleLimitException.class` | BC | BC :193 [2], [3] (same 409, one row too many) | As announced, 2 failures |
+| MW177 | The handler of `BubbleLimitException` removed | BC | BC :193 [2], [3] (500) | As announced, 2 failures |
+| MW178 | A renamed bubble is compared with itself too | BR | BR :149, :156 (409) | As announced, 2 failures |
+| MW179 | `@Transactional` removed from the rename | BR | BR :122, :129, :143, :149, :169, :228 (204, nothing written) | As announced, 6 failures |
+| MW180 | The content checked before the id is looked up | BR | BR :193 [3] (400) | As announced, 1 failure |
+| MW181 | An unknown id is ignored by the rename | BR | BR :193 [1], [2], [3] (204) | As announced, 3 failures |
+| MW182 | The id pattern accepts a leading zero | BR | BR :185 [1], [2] (404) | As announced, 2 failures |
+| MW183 | The overflow of the id is not handled | BR | BR :185 [7] (500) | As announced, 1 failure |
+| MW184 | `InvalidHomeRequestException` removed from `InvalidRequestAdvice` | BR | BR :185 [1] to [8], :211 (500) | As announced, 9 failures |
+| MW185 | The rename moves the bubble to the end of its group | BR | BR :122, :129, :143, :149, :156, :169, :228 | As announced, 7 failures |
+| MW186 | The rename moves the bubble far away before its checks, with `noRollbackFor` on the content and duplicate refusals | BR | BR :122, :129, :143, :149, :156, :163 [1], [2], :169, :177 [1] to [5], :228 (right answers, position changed) | As announced, 14 failures |
+| MW187 | Test support mutation: no example value for `id` | BE, AS | BE :59; by error, AS :132, :148, :164, :188 (`IllegalArgumentException`) | As announced, 1 failure and 4 errors |
+| MW188 | The profile is not required by the rename | BR | BR :203 [1] to [4] (204, 404, 400, 409) | As announced, 4 failures |
+| MW189 | The deletion does not renumber | BD, BF | BD :127 [1], [2], :142, :181; BF :119, :129 (204) | As announced, 6 failures |
+| MW190 | The renumbering starts at 1 | BD, BF | BD :127 [1], [2], [3], :142, :181 | As announced, 5 failures |
+| MW191 | The renumbering covers every group | BD, BF | BD :127 [1] to [4], :142, :181 | As announced, 6 failures |
+| MW192 | The bubble is not deleted, the others are renumbered | BD, BF | BD :127 [1] to [4], :142, :181 | As announced, 6 failures |
+| MW193 | `@Transactional` removed from the deletion, with an explicit save of the others | BD, BF | BF :119 (same 500, the bubble is gone) | As announced, 1 failure |
+| MW194 | The profile is not required by the deletion | BD, BF | BD :165 [1], [2] (204, 404) | As announced, 2 failures |
+| MW195 | The order compares the sizes only | BO | BO :147 [1], [4] (500) | As announced, 2 failures |
+| MW196 | A missing id is accepted in the order | BO | BO :147 [3], [6] (204) | As announced, 2 failures |
+| MW197 | A repeated id is not refused by the record | BO | BO :154 [8], :170 [2] (204, 503) | As announced, 2 failures |
+| MW198 | Zero and a negative id are not refused by the record | BO | BO :154 [6], [7] (409) | As announced, 2 failures |
+| MW199 | The order is written backwards | BO | BO :127 [1], [2], :134 [1], [2], :195 | As announced, 5 failures |
+| MW200 | The group is compared in upper case | BO | BO :161 [1], :178 (204, 503) | As announced, 2 failures |
+| MW201 | The known ids are moved before the list is checked, with `noRollbackFor = StaleBubbleOrderException.class` | BO | BO :147 [1] to [5] (same 409, positions changed) | As announced, 5 failures |
+| MW202 | The profile is not required by the order | BO | BO :187 [1], [2] (204, 409) | As announced, 2 failures |
+| MW203 | An empty list is refused by the record | BO | BO :140, :147 [6] (400) | As announced, 2 failures |
+| MW204 | The Java check of the duplicate removed, in the creation and the rename | BN, BC, BR | BN :95 [1], [2] (refused by the database); BC :172 (`limit_reached`) | As announced, 3 failures |
+| MW205 | The unique constraint is not recognised by `HomeContentWriteAdvice` | BN, BC, BR | BN :104, :114 (500) | As announced, 2 failures |
+| MW206 | MW204 and MW205 together | BN, BC, BR | BN :95 [1], [2], :104, :114; BC :163 [1], [2], :172; BR :163 [1], [2] | As announced, 9 failures |
+| MW207 | The unique constraint removed from `schema.sql` | BN, BC, BR | BN :104, :114 (201, 204, duplicate stored) | As announced, 2 failures |
+| MW208 | MW204 and MW207 together | BC, BR | BC :163 [1], [2], :172; BR :163 [1], [2] | As announced, 5 failures |
+| MW209 | `@StrictJsonBody` removed from `AdminBubbleRequest` | BJ, AG, BK | BJ :90 [1] to [4] (201); AG :93; BK :136 [1], :151 [1] (201) | As announced, 7 failures |
+| MW210 | `@StrictJsonBody` removed from `AdminBubbleLabelRequest` | BJ, AG | BJ :90 [5], [6], [7] (204); AG :93 | As announced, 4 failures |
+| MW211 | `@StrictJsonBody` removed from `AdminBubbleOrderRequest` | BJ, AG, BO | BJ :90 [8], [9]; AG :93; BO :154 [4], [5] (204, new order written) | As announced, 5 failures (replay) |
+| MW212 | The controller writes the body at WARN, in the three methods that read one | BK | BK :136 [2], [5], [6], :151 [2] to [6], :163 [1], [2] | As announced, 10 failures; witness in the output on purpose |
+| MW213 | The controller writes the path variable at WARN, in the three methods that have one | BK | BK :136 [3], [4], [7], :151 [3], [4], [5], [7] | As announced, 7 failures; witness in the output on purpose |
+| MW214 | The 409 of the constraint writes the message of the exception at WARN | BX | BX :155 | As announced, 1 failure; witness in the output on purpose |
+| MW215 | The ERROR line holds the message of the root cause | BX | BX :127, :140 | As announced, 2 failures; witness in the output on purpose |
+| MW216 | Test mutation: the lines that hide the stored bubble replaced by empty lines | BN | BN :104, :114 (refused by Java) | As announced, 2 failures |
+| MW217 | `permitAll` for the bubble routes, before the protected paths | AS, BS | AS :135; BS :143 [1] to [12] | As announced, 13 failures |
+| MW218 | The CSRF check ignores the bubble routes | AS, BS | AS :151, :167; BS :150 [1] to [4] | As announced, 6 failures |
+| MW219 | The creation also mapped to PUT | AS, BS | AS :191; BS :173 | As announced, 2 failures |
+| MW220 | `@HomeContentWrites` removed from `AdminHomeBubbleController` | AG, BC | AG :78; BC :156 [1] to [7], :163 [1], [2], :172, :193 [2], [3], :213 (500 of `/error`) | As announced, 14 failures |
+| MW221 | Test support mutation: `AdminHomeRoutes` looks for `/api/admin/homex` (form of MW129) | AS, BE, BS | AS :119, :125, :141, :157, :180; BE :48; BS :173 | As announced, 7 failures |
+| MW222 | Test support mutation: the profile route removed from `INTENDED` | AS, AG | AS :191 (204, the route is named) | As announced, 1 failure |
+| MW223 | The duplicate looked for in every group: list and key without the group | BC, BR | BC :180; BR :169 (409) | As announced, 2 failures |
+| MW224 | The limit also applied to the rename | BR | BR :143 (409) | As announced, 1 failure |
+| MW225 | The creation also deletes the profile (artificial) | BC | BC :118, :130, :138, :147, :180, :193 [1], :204, :241 | As announced, 8 failures |
+| MW226 | The rename also deletes the steps (artificial) | BR | BR :122, :129, :143, :149, :156, :169 | As announced, 6 failures |
+| MW227 | The deletion also deletes the main hobbies (artificial) | BD, BF | BD :127 [1] to [4], :142, :181 | As announced, 6 failures |
+| MW228 | The order also deletes the profile (artificial) | BO | BO :127 [1], [2], [3], :134 [1], [2], :140, :195 | As announced, 7 failures |
+| MW229 | The profile required before the id is read, on the rename | BR | BR :211 (503) | As announced, 1 failure |
+| MW230 | The same, on the deletion | BD, BF | BD :173 (503) | As announced, 1 failure |
+| MW231 | The profile required before the group is read, on the order | BO | BO :178 (503) | As announced, 1 failure |
+| MW232 | The profile required before the body is read, by a `@ModelAttribute` method (artificial) | BC | BC :232 (503) | As announced, 1 failure |
+| MW233 | Same form | BR | BR :211, :219 (503) | As announced, 2 failures |
+| MW234 | Same form | BO | BO :170 [1], [2], [3], :178 (503) | As announced, 4 failures |
+| MW235 | The key of `holdsDuplicate` without the group | BG, SL, SS, HB, HL | BG :26 [2]; HB :45; SL :26 | As announced, 3 failures |
+| MW236 | `holdsDuplicate` always finds one | BG, SL, SS, HB, HL | BG :26 [2], [3]; HB :45, :50, :55, :60; SL :26 | As announced, 7 failures |
+| MW237 | `fitsInGroup` accepts 20 only | BG, SL, SS, HB, HL | BG :43 [1]; SL :46; SS :49, :64 | As announced, 4 failures |
+| MW238 | The refusal of the reader has a cause that holds the labels (artificial) | BG, SL, SS, HB, HL | SS :64 | As announced, 1 failure; witness in the output on purpose |
+| MW239 | The size of a group read before its presence is checked | BG, SL, SS, HB, HL, SR | SL :46; SR :314 [1] to [5] | As announced, 6 failures |
+| MW240 | A missing group replaced by a default one | BC | BC :156 [1], [2] (201) | As announced, 2 failures |
+| MW241 | The handler of `DuplicateBubbleException` removed | BC | BC :163 [1], [2], :172 (500) | As announced, 3 failures |
+| MW242 | The limit checked before the content | BC | BC :172, :213 (`limit_reached`) | As announced, 2 failures |
+| MW243 | The profile is not required by the creation | BC | BC :223 [1], [2], [3] (201, 400, 409) | As announced, 3 failures |
+| MW244 | Test support mutation: `HiddenBubbles` hides every bubble | BN | BN :95 [1], [2], :104, :114, :123 | As announced, 5 failures |
+| MW245 | Test support mutation: `AdminHomeRoutes` finds `/api/admin/home` only | BE | BE :48 | As announced, 1 failure |
+| MW246 | The bubble renamed before its group is read | BN, BR | BN :95 [2], :114 (refused during the read, not at the commit) | As announced, 2 failures |
+| MW247 | The deletion reads the id with `Long.parseLong` alone | BD, BF | BD :149 [1] to [8], :173 (404, or 500) | As announced, 9 failures |
+| MW248 | An unknown id is ignored by the deletion | BD, BF | BD :156 [1], [2] (204) | As announced, 2 failures |
+| MW249 | The deletion writes the label at INFO (artificial) | BD, BF | BF :129 | As announced, 1 failure; witness in the output on purpose |
+| MW250 | The bubbles after the deleted one move by one, instead of 0 to n-1 | BD, BF | BD :142; BF :119, :129 (204) | As announced, 3 failures |
+| MW251 | An absent or `null` list read as an empty one | BO | BO :154 [1], [2], :170 [1] (409, 503) | As announced, 3 failures |
+| MW252 | The `null` elements dropped from the list | BO | BO :154 [3] (204) | As announced, 1 failure |
+| MW253 | `HttpMessageNotReadableException` removed from `InvalidRequestAdvice` | BO | BO :154 [4], [5], [9], :170 [3] (400 with the body of `/error`) | As announced, 4 failures |
+| MW254 | An id too many is accepted in the order | BO | BO :147 [2], [5], [7] (500) | As announced, 3 failures |
+| MW255 | The group read with `BubbleGroup.valueOf` | BO | BO :161 [1] to [4], :178 (500) | As announced, 5 failures |
+| MW256 | `@Transactional` removed from the order | BO | BO :127 [1], [2], [3], :134 [2], :195 (204, nothing written) | As announced, 5 failures |
+| MW257 | The logger of the controllers set to ERROR in `application.yml` | BK | BK :124 | As announced, 1 failure |
+| MW258 | `denyAll` for the bubble routes, before the protected paths | AS, BS | AS :191; BS :136 [1] to [4] (403) | As announced, 5 failures |
+| MW259 | The bubble routes registered with the listed origins and their methods, before `/api/admin/**` | AC, BS | BS :161 [1] to [8] | As announced, 8 failures |
+
+In all, 395 failures and 4 errors over the 103 runs, all announced.
+
+Under MW217 and MW218, the messages of the four valid requests show the wrong
+status and the changed rows together. So the comparison of the tables in BS is
+proven to work, and does not only repeat the status.
+
+## Decisions
+
+Order of the refusals, by route. The 401 and the 403 of the security filters
+come before all of them:
+
+| Route | Order |
+| --- | --- |
+| `POST /bubbles` | Unusable body (400 `invalid_request`), absent profile (503 `profile_unavailable`), content (400 `invalid_content`), duplicate (409 `duplicate_bubble`), limit (409 `limit_reached`) |
+| `PUT /bubbles/{id}` | Unusable body or id (400 `invalid_request`), absent profile (503), unknown id (404 `bubble_not_found`), content (400 `invalid_content`), duplicate (409 `duplicate_bubble`) |
+| `DELETE /bubbles/{id}` | Invalid id (400 `invalid_request`), absent profile (503), unknown id (404 `bubble_not_found`) |
+| `PUT /bubbles/groups/{group}/order` | Unusable body, list or group (400 `invalid_request`), absent profile (503), outdated list (409 `stale_order`) |
+
+- Duplicate before limit: in a full group, a label already there is answered `duplicate_bubble`. Deleting another bubble would not make this label acceptable, so `limit_reached` would mislead.
+- 409 `stale_order`: the list must hold exactly the ids of the group. A list that differs was made from an outdated page; it is refused whole, never applied in part, and the dashboard has to read the group again. A list that no group could match (absent, repeated id, id that is not positive) is a malformed request, 400.
+- The deletion and the renumbering are one transaction. If the renumbering fails, the bubble comes back. MW193 proves it: with separate transactions, the answer is the same 500 but the bubble is gone.
+- The order has no test of a failure in the middle. Without `@Transactional` nothing at all is written (MW256), so every position leaves in one transaction, and no deletion could be committed apart.
+- The end of a group is its last position plus one, not its number of bubbles: a group may have gaps. A deletion and an order close them.
+- A rename keeps the id, the group and the place, and is compared with the other bubbles of the group only. The limit does not apply to it.
+- The limit of 20 is one constant of `HomeBubbles`, used by the initial content and by the creation. The initial content is refused with its own message; no `ContentRule` was added.
+- The duplicate has two defences, the Java check and the unique constraint, with the same answer. Each was mutated alone, then both together (MW204 to MW208). The refusal of the database comes at the save for a creation, and at the commit for a rename.
+- The group is read before the bubble is modified: a query sends the pending changes first, so a rename made earlier would leave during that read (MW246).
+- The id and the group are received as text and compared exactly. The conversion of Spring would accept other writings, and quote the refused value.
+- The ids are checked in the constructor of the request record, before the controller runs, and the exception holds no id.
+- Strict reading matters for the order: without it, an id sent as a text or as a decimal is converted to a known id, and the group is reordered with 204 (MW211).
+- No lock, no version and no `@DynamicUpdate`: one admin, and the last write wins, as for the profile.
+- C7 and C8 add tests only. They were green when written, so the mutations alone prove them.
+
+## Crossing
+
+Crossing of every assertion added by the slice so far (groups 1 to 4) with the
+reds of the 262 runs: 235 assertions (156 of groups 1 to 3, 79 of group 4), 226
+seen red by an assertion failure, 0 seen red by an error only, 9 never red, 0
+red outside an assertion. 73 reds fell in tests that the slice did not change:
+the 56 of group 3, and 17 of group 4 (7 of MW165, 1 of MW235, 4 of MW236, 5 of
+MW239). 11 errors are not counted: the 7 of group 3 and the 4 of MW187. Within
+group 4, a witness was found only in the output, and only where a mutation
+prints it on purpose (MW166, MW212, MW213, MW214, MW215, MW238 and MW249), never
+in a failure message.
+
+The 9 assertions never red, by file and line:
+
+| Assertion | Test | Why it is never red |
+| --- | --- | --- |
+| `HomeWriteErrorLeakTest.java:98` | `productionWarningsReachTheCapturedOutput` | Control of group 1: a WARN line written by the test reaches the captured output |
+| `StrictJsonBodyEndpointTest.java:73` | `validBodyIsRead` | Control of group 1: a valid marked body gives 204, so the refusals have no other cause |
+| `StrictJsonLoginTest.java:55` | `validLoginAnswersNoContent` | Control of group 1: the valid login that R16 compares to |
+| `StrictJsonBodyLeakTest.java:96` | `warningsReachTheCapturedOutputAndTheirLevelIsRead` | Control of group 1: a WARN line is captured and its level is read |
+| `AdminProfileLeakTest.java:125` | `usesItsOwnInMemoryDatabase` | Precondition of group 3: the class uses its own in-memory database. A mutation of the address could reach the local database file |
+| `AdminProfileDatabaseErrorLeakTest.java:103` | `usesItsOwnInMemoryDatabase` | Precondition of group 3, for the same reason: the `ALTER` must never reach the local database file |
+| `AdminHomeCorsTest.java:120` | `sameOriginUpdateIsServed` | Positive witness of group 3: a request from the same origin is not CORS, so no mutation of the CORS configuration changes it |
+| `AdminBubbleLeakTest.java:114` | `usesItsOwnInMemoryDatabase` | Precondition of group 4: the rows of the class live in its own in-memory database. Only a change of the test or of its start could turn it red, not a change of the production code |
+| `AdminBubbleDatabaseErrorLeakTest.java:115` | `usesItsOwnInMemoryDatabase` | Precondition of group 4, for the same reason: the `ALTER` must never reach the local database file |
+
+## Limits
+
+Two requests at the same time, without a lock. These three cases are deduced
+from the code, not tested:
+
+- Two DELETE of the same bubble can give a 500 for one of them, instead of a 404.
+- Two POST in the same group can exceed 20 bubbles: each counts the group before the other is committed. With the same label, the unique constraint still refuses one of them (R85).
+- An order can write back the old label of a bubble renamed in the meantime: Hibernate updates every column of a changed row.
+
+What the tests cannot see:
+
+- "Content before duplicate" is not observable (R71, R77): a refused label has no key, so no body is both invalid and a duplicate. Both orders give the same answer.
+- "Unreadable body" and "invalid id" are not ordered by a test (R77): both give the same 400 `invalid_request`.
+- R75 has one mutation, MW186, which leaves the 400 right and changes the row. So "nothing changes" is isolated on the rename, but the status and the body of this 400 are not. The same exception and the same handler are proven on the creation (MW220, MW240).
+- The message of H2 for a refused CHECK quotes no value. So `AdminBubbleDeleteFailureTest.java:129` proves only that our code does not write a label it has read (MW249), not that a message of the database stays inside. That is proven by BX, where H2 quotes the witness.
+- `BK#refusalLeaksNothing` [1], the unreadable JSON: MW209 proves the refusal, not the absence of a leak. The absence is proven by MW151 on the profile, with the same handler.
+- "Witness in the answer" was not seen red in C7. It was by MW12 (group 1) and MW154 (group 3), for the body of the 500.
+- The empty body of the 403 in BS is the one of MockMvc, which does not go through `/error`. The real body will be seen in the curl scenario of group 5.
+- The paths refused by the firewall of Spring (an encoded slash such as `a%2Fb`, or `;`) are not tested.
+
+What the routes do not do:
+
+- In the initial content, the limit is refused before an invalid label; on the POST, the content comes first. The two orders differ, and this is accepted.
+- Two bubbles of a group cannot exchange their labels in one request: the first rename is a duplicate.
+
+## Debt
+
+- The pattern of an id is written twice, in `selection.AdminRepositoryService` and in `controller.HomePathVariables`. This was accepted when the plan of the group was approved.
+- `adminToken()` is still copied between `HomeWriteErrorLeakTest` and `StrictJsonBodyLeakTest`, as in group 3. Group 4 adds no copy.
+- `testsupport.HomeTables.clear` still builds its SQL by concatenation. It is fixed at the closing of the slice, in group 5, with the lists of columns of the schema tests.
