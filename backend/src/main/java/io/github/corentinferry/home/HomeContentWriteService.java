@@ -1,5 +1,8 @@
 package io.github.corentinferry.home;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,9 +18,11 @@ public class HomeContentWriteService {
 	private static final int PROFILE_ID = 1;
 
 	private final HomeProfileRepository profiles;
+	private final HomeBubbleRepository bubbles;
 
-	public HomeContentWriteService(HomeProfileRepository profiles) {
+	public HomeContentWriteService(HomeProfileRepository profiles, HomeBubbleRepository bubbles) {
 		this.profiles = profiles;
+		this.bubbles = bubbles;
 	}
 
 	/**
@@ -33,6 +38,30 @@ public class HomeContentWriteService {
 		HomeProfile profile = requireProfile();
 		profile.update(fullName, status, availability, availabilityNote, location, title, presentation, email,
 				linkedin, githubUrl, cvLink, workRhythm);
+	}
+
+	/**
+	 * Adds a bubble at the end of its group, and returns it as it is stored.
+	 * The refusals come in a fixed order: the absent profile, the content
+	 * rules, the duplicate, then the limit. The end is after the last
+	 * position, not at the number of bubbles, since a group may have gaps.
+	 */
+	@Transactional
+	public AdminHomeResponse.Bubble createBubble(BubbleGroup group, String label) {
+		requireProfile();
+		HomeBubble bubble = new HomeBubble(group, label, 0);
+		List<HomeBubble> present = bubbles.findAllByGroupOrderByPositionAscIdAsc(group);
+		List<HomeBubble> withNew = new ArrayList<>(present);
+		withNew.add(bubble);
+		if (HomeBubbles.holdsDuplicate(withNew)) {
+			throw new DuplicateBubbleException();
+		}
+		if (!HomeBubbles.fitsInGroup(present.size() + 1)) {
+			throw new BubbleLimitException();
+		}
+		bubble.moveTo(present.isEmpty() ? 0 : present.getLast().position() + 1);
+		HomeBubble saved = bubbles.save(bubble);
+		return new AdminHomeResponse.Bubble(saved.id(), saved.label());
 	}
 
 	/** Checked before the content rules, so that an absent profile is answered first. */

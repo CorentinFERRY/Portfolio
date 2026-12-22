@@ -1,6 +1,8 @@
 package io.github.corentinferry.controller;
 
+import io.github.corentinferry.home.BubbleLimitException;
 import io.github.corentinferry.home.ContentRuleViolation;
+import io.github.corentinferry.home.DuplicateBubbleException;
 import jakarta.persistence.PersistenceException;
 import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
@@ -25,6 +27,7 @@ import java.util.Locale;
  *
  * <ul>
  * <li>A content rule: 400 with the field and the rule of the violation.</li>
+ * <li>A bubble already in its group, or a group already full: 409.</li>
  * <li>The unique constraint of the bubbles: 409. It is recognised by its name
  * only: a primary key has the same SQLState and the same kind.</li>
  * <li>Any other failure of the database: 500, with one ERROR line naming the
@@ -38,12 +41,25 @@ public class HomeContentWriteAdvice {
 	private static final Logger LOGGER = LoggerFactory.getLogger(HomeContentWriteAdvice.class);
 	private static final String DUPLICATE_BUBBLE_CONSTRAINT = "uq_home_bubble_group_label_key";
 	private static final ErrorBody DUPLICATE_BUBBLE = new ErrorBody("duplicate_bubble");
+	private static final ErrorBody LIMIT_REACHED = new ErrorBody("limit_reached");
 	private static final ErrorBody INTERNAL_ERROR = new ErrorBody("internal_error");
 
 	@ExceptionHandler(ContentRuleViolation.class)
 	ResponseEntity<InvalidContentBody> invalidContent(ContentRuleViolation violation) {
 		return ResponseEntity.status(HttpStatus.BAD_REQUEST).contentType(MediaType.APPLICATION_JSON)
 				.body(new InvalidContentBody("invalid_content", violation.field(), violation.rule().code()));
+	}
+
+	@ExceptionHandler(DuplicateBubbleException.class)
+	ResponseEntity<ErrorBody> duplicateBubble() {
+		return ResponseEntity.status(HttpStatus.CONFLICT).contentType(MediaType.APPLICATION_JSON)
+				.body(DUPLICATE_BUBBLE);
+	}
+
+	@ExceptionHandler(BubbleLimitException.class)
+	ResponseEntity<ErrorBody> limitReached() {
+		return ResponseEntity.status(HttpStatus.CONFLICT).contentType(MediaType.APPLICATION_JSON)
+				.body(LIMIT_REACHED);
 	}
 
 	/**

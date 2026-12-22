@@ -16,4 +16,7 @@ public interface HomeBubbleRepository extends JpaRepository<HomeBubble, Long> {
 	 */
 	List<HomeBubble> findAllByOrderByGroupAscPositionAscIdAsc();
 
+	/** The bubbles of one group, in display order. */
+	List<HomeBubble> findAllByGroupOrderByPositionAscIdAsc(BubbleGroup group);
+
 }
