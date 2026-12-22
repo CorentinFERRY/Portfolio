@@ -46,4 +46,10 @@ public class AdminHomeBubbleController {
 	public void deleteBubble(@PathVariable String id) {
 		homeContentWriteService.deleteBubble(HomePathVariables.id(id));
 	}
+
+	@PutMapping("/api/admin/home/bubbles/groups/{group}/order")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void orderBubbles(@PathVariable String group, @RequestBody AdminBubbleOrderRequest request) {
+		homeContentWriteService.orderBubbles(HomePathVariables.group(group), request.ids());
+	}
 }

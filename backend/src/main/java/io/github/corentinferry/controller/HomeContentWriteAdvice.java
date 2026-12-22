@@ -4,6 +4,7 @@ import io.github.corentinferry.home.BubbleLimitException;
 import io.github.corentinferry.home.BubbleNotFoundException;
 import io.github.corentinferry.home.ContentRuleViolation;
 import io.github.corentinferry.home.DuplicateBubbleException;
+import io.github.corentinferry.home.StaleBubbleOrderException;
 import jakarta.persistence.PersistenceException;
 import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
@@ -29,7 +30,8 @@ import java.util.Locale;
  * <ul>
  * <li>A content rule: 400 with the field and the rule of the violation.</li>
  * <li>An id that no bubble has: 404.</li>
- * <li>A bubble already in its group, or a group already full: 409.</li>
+ * <li>A bubble already in its group, a group already full, or an order made
+ * from an outdated group: 409.</li>
  * <li>The unique constraint of the bubbles: 409. It is recognised by its name
  * only: a primary key has the same SQLState and the same kind.</li>
  * <li>Any other failure of the database: 500, with one ERROR line naming the
@@ -45,6 +47,7 @@ public class HomeContentWriteAdvice {
 	private static final ErrorBody BUBBLE_NOT_FOUND = new ErrorBody("bubble_not_found");
 	private static final ErrorBody DUPLICATE_BUBBLE = new ErrorBody("duplicate_bubble");
 	private static final ErrorBody LIMIT_REACHED = new ErrorBody("limit_reached");
+	private static final ErrorBody STALE_ORDER = new ErrorBody("stale_order");
 	private static final ErrorBody INTERNAL_ERROR = new ErrorBody("internal_error");
 
 	@ExceptionHandler(ContentRuleViolation.class)
@@ -69,6 +72,12 @@ public class HomeContentWriteAdvice {
 	ResponseEntity<ErrorBody> limitReached() {
 		return ResponseEntity.status(HttpStatus.CONFLICT).contentType(MediaType.APPLICATION_JSON)
 				.body(LIMIT_REACHED);
+	}
+
+	@ExceptionHandler(StaleBubbleOrderException.class)
+	ResponseEntity<ErrorBody> staleOrder() {
+		return ResponseEntity.status(HttpStatus.CONFLICT).contentType(MediaType.APPLICATION_JSON)
+				.body(STALE_ORDER);
 	}
 
 	/**

@@ -1,5 +1,7 @@
 package io.github.corentinferry.controller;
 
+import io.github.corentinferry.home.BubbleGroup;
+
 import java.util.regex.Pattern;
 
 /**
@@ -24,5 +26,15 @@ final class HomePathVariables {
 		catch (NumberFormatException overflow) {
 			throw new InvalidHomeRequestException();
 		}
+	}
+
+	/** The bubble group with exactly this code, or {@link InvalidHomeRequestException}. */
+	static BubbleGroup group(String rawGroup) {
+		for (BubbleGroup group : BubbleGroup.values()) {
+			if (group.name().equals(rawGroup)) {
+				return group;
+			}
+		}
+		throw new InvalidHomeRequestException();
 	}
 }

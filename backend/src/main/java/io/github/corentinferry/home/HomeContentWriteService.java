@@ -1,7 +1,10 @@
 package io.github.corentinferry.home;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -102,6 +105,27 @@ public class HomeContentWriteService {
 		bubbles.delete(bubble);
 		for (int position = 0; position < remaining.size(); position++) {
 			remaining.get(position).moveTo(position);
+		}
+	}
+
+	/**
+	 * Gives the bubbles of a group the positions 0 to n-1, in the order of the
+	 * ids, which the caller has checked to be distinct. The absent profile is
+	 * refused first, then a list that is not exactly the group: the page it
+	 * was made from is outdated, and nothing is changed.
+	 */
+	@Transactional
+	public void orderBubbles(BubbleGroup group, List<Long> ids) {
+		requireProfile();
+		Map<Long, HomeBubble> byId = new HashMap<>();
+		for (HomeBubble bubble : bubbles.findAllByGroupOrderByPositionAscIdAsc(group)) {
+			byId.put(bubble.id(), bubble);
+		}
+		if (!Set.copyOf(ids).equals(byId.keySet())) {
+			throw new StaleBubbleOrderException();
+		}
+		for (int position = 0; position < ids.size(); position++) {
+			byId.get(ids.get(position)).moveTo(position);
 		}
 	}
 
