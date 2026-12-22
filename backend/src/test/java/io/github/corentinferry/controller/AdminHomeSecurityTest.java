@@ -68,10 +68,10 @@ class AdminHomeSecurityTest {
 			HttpMethod.PUT, HttpMethod.PATCH, HttpMethod.DELETE, HttpMethod.OPTIONS);
 	private static final List<HttpMethod> UNSAFE = List.of(HttpMethod.POST, HttpMethod.PUT, HttpMethod.PATCH,
 			HttpMethod.DELETE);
-	/** The methods each route of the admin home is meant to serve (R56). */
-	private static final Map<String, Set<HttpMethod>> INTENDED = Map.of(
-			"/api/admin/home", Set.of(HttpMethod.GET),
-			"/api/admin/home/profile", Set.of(HttpMethod.PUT));
+	/**
+	 * The methods each route of the admin home is meant to serve (R56), declared by hand in AdminHomeRoutes.
+	 */
+	private static final Map<String, Set<HttpMethod>> INTENDED = AdminHomeRoutes.INTENDED;
 	private static final String INSERT_PROFILE = "INSERT INTO home_profile (id, full_name, status, availability, availability_note, location, title, presentation, email, linkedin_url, github_url, cv_link, work_rhythm) VALUES (1, 'Someone Example', 'SEEKING_JOB', 'AVAILABLE_LATER', 'From September', 'Nantes', 'Backend developer', 'First line' || CHAR(10) || 'Second line', 'someone@example.com', 'https://www.linkedin.com/in/someone', 'https://github.com/someone', '/cv.pdf', 'Two weeks at school, two weeks at work')";
 	private static final String SELECT_PROFILE = "SELECT id, full_name, status, availability, availability_note, location, title, presentation, email, linkedin_url, github_url, cv_link, work_rhythm FROM home_profile ORDER BY id";
 	private static final List<Object> STORED = Arrays.asList(1, "Someone Example", "SEEKING_JOB", "AVAILABLE_LATER",
@@ -233,7 +233,7 @@ class AdminHomeSecurityTest {
 	}
 
 	private static MockHttpServletRequestBuilder withBody(HttpMethod method, String path) {
-		return request(method, path).contentType(MediaType.APPLICATION_JSON).content(VALID);
+		return request(method, AdminHomeRoutes.exampleOf(path)).contentType(MediaType.APPLICATION_JSON).content(VALID);
 	}
 
 	private static MockHttpServletRequestBuilder profilePut(String body) {

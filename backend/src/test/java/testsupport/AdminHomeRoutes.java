@@ -1,6 +1,7 @@
 package testsupport;
 
 import org.springframework.core.MethodParameter;
+import org.springframework.http.HttpMethod;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.method.HandlerMethod;
@@ -14,6 +15,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * The routes of the admin home content, as the running context maps them, so
@@ -30,6 +32,20 @@ import java.util.Set;
 public final class AdminHomeRoutes {
 
 	public static final String HOME_PATH = "/api/admin/home";
+
+	/**
+	 * The methods each route is meant to serve, written by hand and never read
+	 * from the discovered routes: a list computed from the mapping would follow
+	 * a wrongly added method instead of refusing it.
+	 */
+	public static final Map<String, Set<HttpMethod>> INTENDED = Map.of(
+			"/api/admin/home", Set.of(HttpMethod.GET),
+			"/api/admin/home/profile", Set.of(HttpMethod.PUT));
+
+	private static final Pattern VARIABLE = Pattern.compile("\\{([^/{}]+)}");
+
+	/** A valid value for each path variable, so that a request reaches the declared route. */
+	private static final Map<String, String> EXAMPLES = Map.of("id", "1", "group", "TOOL");
 
 	private AdminHomeRoutes() {
 	}
@@ -56,6 +72,21 @@ public final class AdminHomeRoutes {
 		}
 		routes.sort(Comparator.comparing(Route::path).thenComparing(route -> route.methods().toString()));
 		return List.copyOf(routes);
+	}
+
+	/**
+	 * The path with an example value in place of each variable, ready to be
+	 * requested. A variable without an example is an error: the guards would
+	 * otherwise send a request that no route answers.
+	 */
+	public static String exampleOf(String path) {
+		return VARIABLE.matcher(path).replaceAll(variable -> {
+			String example = EXAMPLES.get(variable.group(1));
+			if (example == null) {
+				throw new IllegalArgumentException("no example value for the path variable " + variable.group() + " of " + path);
+			}
+			return example;
+		});
 	}
 
 	private static boolean isAdminHomePath(String path) {
