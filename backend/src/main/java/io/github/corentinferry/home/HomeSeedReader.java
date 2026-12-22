@@ -70,8 +70,11 @@ public class HomeSeedReader {
 		List<HomeBubble> bubbles = new ArrayList<>();
 		for (BubbleGroup group : BubbleGroup.values()) {
 			String place = "bubbles." + group;
-			bubbles.addAll(entities(place, present(place, labelsByGroup.get(group)),
-					(label, position) -> new HomeBubble(group, label, position)));
+			List<String> labels = present(place, labelsByGroup.get(group));
+			if (!HomeBubbles.fitsInGroup(labels.size())) {
+				throw refusal(place + ": limit_reached");
+			}
+			bubbles.addAll(entities(place, labels, (label, position) -> new HomeBubble(group, label, position)));
 		}
 		return checked("bubbles", () -> {
 			HomeBubbles.requireDistinct(bubbles);

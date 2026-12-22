@@ -11,6 +11,9 @@ import java.util.Set;
  */
 public final class HomeBubbles {
 
+	/** The only place that holds this limit. */
+	private static final int MAX_PER_GROUP = 20;
+
 	private HomeBubbles() {
 	}
 
@@ -20,14 +23,27 @@ public final class HomeBubbles {
 	 * A null list or bubble is a programming error, not a content error.
 	 */
 	public static void requireDistinct(List<HomeBubble> bubbles) {
+		if (holdsDuplicate(bubbles)) {
+			throw new ContentRuleViolation("bubble.label", ContentRule.DUPLICATE);
+		}
+	}
+
+	/** Tells whether two bubbles have the same group and the same label key. */
+	public static boolean holdsDuplicate(List<HomeBubble> bubbles) {
 		Objects.requireNonNull(bubbles, "bubbles");
 		Set<Key> seen = new HashSet<>();
 		for (HomeBubble bubble : bubbles) {
 			Objects.requireNonNull(bubble, "bubble");
 			if (!seen.add(new Key(bubble.group(), bubble.labelKey()))) {
-				throw new ContentRuleViolation("bubble.label", ContentRule.DUPLICATE);
+				return true;
 			}
 		}
+		return false;
+	}
+
+	/** Tells whether a group may hold this number of bubbles. */
+	public static boolean fitsInGroup(int count) {
+		return count <= MAX_PER_GROUP;
 	}
 
 	/** What makes a bubble unique, like the unique constraint of the schema. */
