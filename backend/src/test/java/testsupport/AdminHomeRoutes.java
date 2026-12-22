@@ -41,7 +41,8 @@ public final class AdminHomeRoutes {
 	public static final Map<String, Set<HttpMethod>> INTENDED = Map.of(
 			"/api/admin/home", Set.of(HttpMethod.GET),
 			"/api/admin/home/profile", Set.of(HttpMethod.PUT),
-			"/api/admin/home/bubbles", Set.of(HttpMethod.POST));
+			"/api/admin/home/bubbles", Set.of(HttpMethod.POST),
+			"/api/admin/home/bubbles/{id}", Set.of(HttpMethod.PUT));
 
 	private static final Pattern VARIABLE = Pattern.compile("\\{([^/{}]+)}");
 

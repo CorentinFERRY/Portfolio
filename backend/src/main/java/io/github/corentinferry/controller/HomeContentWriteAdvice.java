@@ -1,6 +1,7 @@
 package io.github.corentinferry.controller;
 
 import io.github.corentinferry.home.BubbleLimitException;
+import io.github.corentinferry.home.BubbleNotFoundException;
 import io.github.corentinferry.home.ContentRuleViolation;
 import io.github.corentinferry.home.DuplicateBubbleException;
 import jakarta.persistence.PersistenceException;
@@ -27,6 +28,7 @@ import java.util.Locale;
  *
  * <ul>
  * <li>A content rule: 400 with the field and the rule of the violation.</li>
+ * <li>An id that no bubble has: 404.</li>
  * <li>A bubble already in its group, or a group already full: 409.</li>
  * <li>The unique constraint of the bubbles: 409. It is recognised by its name
  * only: a primary key has the same SQLState and the same kind.</li>
@@ -40,6 +42,7 @@ public class HomeContentWriteAdvice {
 
 	private static final Logger LOGGER = LoggerFactory.getLogger(HomeContentWriteAdvice.class);
 	private static final String DUPLICATE_BUBBLE_CONSTRAINT = "uq_home_bubble_group_label_key";
+	private static final ErrorBody BUBBLE_NOT_FOUND = new ErrorBody("bubble_not_found");
 	private static final ErrorBody DUPLICATE_BUBBLE = new ErrorBody("duplicate_bubble");
 	private static final ErrorBody LIMIT_REACHED = new ErrorBody("limit_reached");
 	private static final ErrorBody INTERNAL_ERROR = new ErrorBody("internal_error");
@@ -48,6 +51,12 @@ public class HomeContentWriteAdvice {
 	ResponseEntity<InvalidContentBody> invalidContent(ContentRuleViolation violation) {
 		return ResponseEntity.status(HttpStatus.BAD_REQUEST).contentType(MediaType.APPLICATION_JSON)
 				.body(new InvalidContentBody("invalid_content", violation.field(), violation.rule().code()));
+	}
+
+	@ExceptionHandler(BubbleNotFoundException.class)
+	ResponseEntity<ErrorBody> bubbleNotFound() {
+		return ResponseEntity.status(HttpStatus.NOT_FOUND).contentType(MediaType.APPLICATION_JSON)
+				.body(BUBBLE_NOT_FOUND);
 	}
 
 	@ExceptionHandler(DuplicateBubbleException.class)

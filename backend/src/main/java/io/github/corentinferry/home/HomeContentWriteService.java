@@ -64,6 +64,29 @@ public class HomeContentWriteService {
 		return new AdminHomeResponse.Bubble(saved.id(), saved.label());
 	}
 
+	/**
+	 * Replaces the label of a bubble, which keeps its id, its group and its
+	 * place. The refusals come in a fixed order: the absent profile, the
+	 * unknown id, the content rules, then the duplicate, looked for among the
+	 * other bubbles of the group only.
+	 */
+	@Transactional
+	public void renameBubble(long id, String label) {
+		requireProfile();
+		HomeBubble bubble = bubbles.findById(id).orElseThrow(BubbleNotFoundException::new);
+		List<HomeBubble> present = bubbles.findAllByGroupOrderByPositionAscIdAsc(bubble.group());
+		HomeBubble candidate = new HomeBubble(bubble.group(), label, bubble.position());
+		List<HomeBubble> withRenamed = new ArrayList<>(present);
+		withRenamed.removeIf(other -> other.id().equals(bubble.id()));
+		withRenamed.add(candidate);
+		if (HomeBubbles.holdsDuplicate(withRenamed)) {
+			throw new DuplicateBubbleException();
+		}
+		// Last, after the group is read: a query sends the pending changes first,
+		// so the update would leave during that read instead of at the commit.
+		bubble.rename(label);
+	}
+
 	/** Checked before the content rules, so that an absent profile is answered first. */
 	private HomeProfile requireProfile() {
 		return profiles.findById(PROFILE_ID).orElseThrow(HomeUnavailableException::new);
