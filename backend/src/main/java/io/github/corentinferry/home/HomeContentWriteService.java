@@ -87,6 +87,24 @@ public class HomeContentWriteService {
 		bubble.rename(label);
 	}
 
+	/**
+	 * Deletes a bubble and closes the ranks of its group: the positions of the
+	 * others become 0 to n-1, in the same order. One transaction, so that a
+	 * renumbering that fails keeps the bubble. The absent profile is refused
+	 * first, then the unknown id.
+	 */
+	@Transactional
+	public void deleteBubble(long id) {
+		requireProfile();
+		HomeBubble bubble = bubbles.findById(id).orElseThrow(BubbleNotFoundException::new);
+		List<HomeBubble> remaining = new ArrayList<>(bubbles.findAllByGroupOrderByPositionAscIdAsc(bubble.group()));
+		remaining.removeIf(other -> other.id().equals(bubble.id()));
+		bubbles.delete(bubble);
+		for (int position = 0; position < remaining.size(); position++) {
+			remaining.get(position).moveTo(position);
+		}
+	}
+
 	/** Checked before the content rules, so that an absent profile is answered first. */
 	private HomeProfile requireProfile() {
 		return profiles.findById(PROFILE_ID).orElseThrow(HomeUnavailableException::new);

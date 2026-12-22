@@ -81,4 +81,10 @@ public final class AdminHttp {
 		return send(asAdmin(request, authToken, csrfToken));
 	}
 
+	/** A DELETE without a body, as the admin whose token is given. */
+	public static HttpResponse<String> delete(int port, String path, String authToken, String csrfToken)
+			throws IOException, InterruptedException {
+		return send(asAdmin(HttpRequest.newBuilder(uri(port, path)).DELETE(), authToken, csrfToken));
+	}
+
 }
