@@ -4,6 +4,7 @@ import io.github.corentinferry.home.AdminHomeResponse;
 import io.github.corentinferry.home.HomeContentWriteService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -38,6 +39,12 @@ public class AdminHomeHobbyController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void updateHobby(@PathVariable String id, @RequestBody AdminHobbyRequest request) {
 		homeContentWriteService.updateHobby(HomePathVariables.id(id), request.title(), request.description());
+	}
+
+	@DeleteMapping("/api/admin/home/hobbies/{id}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void deleteHobby(@PathVariable String id) {
+		homeContentWriteService.deleteHobby(HomePathVariables.id(id));
 	}
 
 }

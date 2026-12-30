@@ -212,6 +212,21 @@ public class HomeContentWriteService {
 		hobby.update(title, description);
 	}
 
+	/**
+	 * Deletes a main hobby and closes the ranks of the list: the positions of the
+	 * others become 0 to n-1, in the same order. One transaction, so that a
+	 * renumbering that fails keeps the hobby. The absent profile is refused
+	 * first, then the unknown id, looked for among the main hobbies only.
+	 */
+	@Transactional
+	public void deleteHobby(long id) {
+		requireProfile();
+		HomeHobby hobby = hobbies.findById(id).orElseThrow(HobbyNotFoundException::new);
+		List<HomeHobby> present = hobbies.findAllByOrderByPositionAscIdAsc();
+		hobbies.delete(hobby);
+		DisplayOrder.closeRanksWithout(present, id);
+	}
+
 	/** Checked before the content rules, so that an absent profile is answered first. */
 	private HomeProfile requireProfile() {
 		return profiles.findById(PROFILE_ID).orElseThrow(HomeUnavailableException::new);
