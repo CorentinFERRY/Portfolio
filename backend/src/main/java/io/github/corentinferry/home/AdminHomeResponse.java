@@ -40,6 +40,11 @@ public record AdminHomeResponse(Profile profile, List<BubbleGroupBubbles> bubble
 
 	/** A main hobby and its id. */
 	public record Hobby(Long id, String title, String description) {
+
+		/** The only copy of a stored hobby, so that the read and the creation answer the same values. */
+		static Hobby of(HomeHobby hobby) {
+			return new Hobby(hobby.id(), hobby.title(), hobby.description());
+		}
 	}
 
 }

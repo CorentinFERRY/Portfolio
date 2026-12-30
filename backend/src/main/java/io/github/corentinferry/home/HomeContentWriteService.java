@@ -20,12 +20,14 @@ public class HomeContentWriteService {
 	private final HomeProfileRepository profiles;
 	private final HomeBubbleRepository bubbles;
 	private final HomeStepRepository steps;
+	private final HomeHobbyRepository hobbies;
 
 	public HomeContentWriteService(HomeProfileRepository profiles, HomeBubbleRepository bubbles,
-			HomeStepRepository steps) {
+			HomeStepRepository steps, HomeHobbyRepository hobbies) {
 		this.profiles = profiles;
 		this.bubbles = bubbles;
 		this.steps = steps;
+		this.hobbies = hobbies;
 	}
 
 	/**
@@ -176,6 +178,23 @@ public class HomeContentWriteService {
 	public void orderSteps(List<Long> ids) {
 		requireProfile();
 		DisplayOrder.apply(steps.findAllByOrderByPositionAscIdAsc(), ids);
+	}
+
+	/**
+	 * Adds a main hobby at the end of the list, and returns it as it is stored.
+	 * The refusals come in a fixed order: the absent profile, the content rules,
+	 * then the limit. No duplicate rule: two hobbies may hold the same texts.
+	 */
+	@Transactional
+	public AdminHomeResponse.Hobby createHobby(String title, String description) {
+		requireProfile();
+		HomeHobby hobby = new HomeHobby(title, description, 0);
+		List<HomeHobby> present = hobbies.findAllByOrderByPositionAscIdAsc();
+		if (!HomeHobbies.fitsInList(present.size() + 1)) {
+			throw new ContentLimitException();
+		}
+		hobby.moveTo(DisplayOrder.afterLast(present));
+		return AdminHomeResponse.Hobby.of(hobbies.save(hobby));
 	}
 
 	/** Checked before the content rules, so that an absent profile is answered first. */

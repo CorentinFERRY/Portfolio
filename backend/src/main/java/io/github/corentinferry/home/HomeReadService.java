@@ -118,7 +118,7 @@ public class HomeReadService {
 
 	private List<AdminHomeResponse.Hobby> adminHobbies() {
 		return hobbies.findAllByOrderByPositionAscIdAsc().stream()
-				.map(hobby -> new AdminHomeResponse.Hobby(hobby.id(), hobby.title(), hobby.description()))
+				.map(AdminHomeResponse.Hobby::of)
 				.toList();
 	}
 
