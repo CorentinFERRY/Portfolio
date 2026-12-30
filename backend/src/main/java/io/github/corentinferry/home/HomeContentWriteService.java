@@ -150,6 +150,21 @@ public class HomeContentWriteService {
 		step.update(type, title, place, detail, startYear, startMonth, endYear, endMonth);
 	}
 
+	/**
+	 * Deletes a step and closes the ranks of the timeline, education and
+	 * experience mixed: the positions of the others become 0 to n-1, in the same
+	 * order. One transaction, so that a renumbering that fails keeps the step.
+	 * The absent profile is refused first, then the unknown id.
+	 */
+	@Transactional
+	public void deleteStep(long id) {
+		requireProfile();
+		HomeStep step = steps.findById(id).orElseThrow(StepNotFoundException::new);
+		List<HomeStep> present = steps.findAllByOrderByPositionAscIdAsc();
+		steps.delete(step);
+		DisplayOrder.closeRanksWithout(present, id);
+	}
+
 	/** Checked before the content rules, so that an absent profile is answered first. */
 	private HomeProfile requireProfile() {
 		return profiles.findById(PROFILE_ID).orElseThrow(HomeUnavailableException::new);
