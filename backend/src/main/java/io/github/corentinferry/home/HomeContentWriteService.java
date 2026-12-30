@@ -19,10 +19,13 @@ public class HomeContentWriteService {
 
 	private final HomeProfileRepository profiles;
 	private final HomeBubbleRepository bubbles;
+	private final HomeStepRepository steps;
 
-	public HomeContentWriteService(HomeProfileRepository profiles, HomeBubbleRepository bubbles) {
+	public HomeContentWriteService(HomeProfileRepository profiles, HomeBubbleRepository bubbles,
+			HomeStepRepository steps) {
 		this.profiles = profiles;
 		this.bubbles = bubbles;
+		this.steps = steps;
 	}
 
 	/**
@@ -111,6 +114,25 @@ public class HomeContentWriteService {
 	public void orderBubbles(BubbleGroup group, List<Long> ids) {
 		requireProfile();
 		DisplayOrder.apply(bubbles.findAllByGroupOrderByPositionAscIdAsc(group), ids);
+	}
+
+	/**
+	 * Adds a step at the end of the timeline, education and experience mixed,
+	 * and returns it as it is stored. The refusals come in a fixed order: the
+	 * absent profile, the content rules, then the limit. No duplicate rule: two
+	 * steps may hold the same values.
+	 */
+	@Transactional
+	public AdminHomeResponse.Step createStep(StepType type, String title, String place, String detail,
+			Integer startYear, Integer startMonth, Integer endYear, Integer endMonth) {
+		requireProfile();
+		HomeStep step = new HomeStep(type, title, place, detail, startYear, startMonth, endYear, endMonth, 0);
+		List<HomeStep> present = steps.findAllByOrderByPositionAscIdAsc();
+		if (!HomeSteps.fitsInTimeline(present.size() + 1)) {
+			throw new ContentLimitException();
+		}
+		step.moveTo(DisplayOrder.afterLast(present));
+		return AdminHomeResponse.Step.of(steps.save(step));
 	}
 
 	/** Checked before the content rules, so that an absent profile is answered first. */

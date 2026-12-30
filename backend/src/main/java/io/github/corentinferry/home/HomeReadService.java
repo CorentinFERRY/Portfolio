@@ -112,8 +112,7 @@ public class HomeReadService {
 
 	private List<AdminHomeResponse.Step> adminSteps() {
 		return steps.findAllByOrderByPositionAscIdAsc().stream()
-				.map(step -> new AdminHomeResponse.Step(step.id(), step.type(), step.title(), step.place(),
-						step.detail(), step.startYear(), step.startMonth(), step.endYear(), step.endMonth()))
+				.map(AdminHomeResponse.Step::of)
 				.toList();
 	}
 

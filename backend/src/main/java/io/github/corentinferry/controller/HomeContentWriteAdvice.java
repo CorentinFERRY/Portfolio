@@ -30,8 +30,8 @@ import java.util.Locale;
  * <ul>
  * <li>A content rule: 400 with the field and the rule of the violation.</li>
  * <li>An id that no bubble has: 404.</li>
- * <li>A bubble already in its group, a group already full, or an order made
- * from an outdated group: 409.</li>
+ * <li>A bubble already in its group, a group of bubbles or a timeline already
+ * full, or an order made from an outdated group: 409.</li>
  * <li>The unique constraint of the bubbles: 409. It is recognised by its name
  * only: a primary key has the same SQLState and the same kind.</li>
  * <li>Any other failure of the database: 500, with one ERROR line naming the

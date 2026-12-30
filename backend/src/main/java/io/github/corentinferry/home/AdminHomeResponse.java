@@ -30,6 +30,12 @@ public record AdminHomeResponse(Profile profile, List<BubbleGroupBubbles> bubble
 	/** A step of the timeline and its id; an ongoing step has no end year. */
 	public record Step(Long id, StepType type, String title, String place, String detail, Integer startYear,
 			Integer startMonth, Integer endYear, Integer endMonth) {
+
+		/** The only copy of a stored step, so that the read and the creation answer the same values. */
+		static Step of(HomeStep step) {
+			return new Step(step.id(), step.type(), step.title(), step.place(), step.detail(), step.startYear(),
+					step.startMonth(), step.endYear(), step.endMonth());
+		}
 	}
 
 	/** A main hobby and its id. */

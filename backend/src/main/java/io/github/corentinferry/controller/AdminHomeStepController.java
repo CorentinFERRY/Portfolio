@@ -1,0 +1,35 @@
+package io.github.corentinferry.controller;
+
+import io.github.corentinferry.home.AdminHomeResponse;
+import io.github.corentinferry.home.HomeContentWriteService;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * The writes of the home timeline by the admin. Under /api/admin, so the
+ * security chain requires the auth cookie and the CSRF token before it runs,
+ * and marked as a writer of the home content, so that a refusal is answered
+ * without its value.
+ */
+@HomeContentWrites
+@RestController
+public class AdminHomeStepController {
+
+	private final HomeContentWriteService homeContentWriteService;
+
+	public AdminHomeStepController(HomeContentWriteService homeContentWriteService) {
+		this.homeContentWriteService = homeContentWriteService;
+	}
+
+	/** Answers the stored step: its id, which the dashboard needs to change it, and its normalised values. */
+	@PostMapping(value = "/api/admin/home/steps", produces = MediaType.APPLICATION_JSON_VALUE)
+	@ResponseStatus(HttpStatus.CREATED)
+	public AdminHomeResponse.Step createStep(@RequestBody AdminStepRequest request) {
+		return homeContentWriteService.createStep(request.type(), request.title(), request.place(), request.detail(),
+				request.startYear(), request.startMonth(), request.endYear(), request.endMonth());
+	}
+}

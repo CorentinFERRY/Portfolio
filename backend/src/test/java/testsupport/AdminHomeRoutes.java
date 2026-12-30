@@ -38,12 +38,13 @@ public final class AdminHomeRoutes {
 	 * from the discovered routes: a list computed from the mapping would follow
 	 * a wrongly added method instead of refusing it.
 	 */
-	public static final Map<String, Set<HttpMethod>> INTENDED = Map.of(
-			"/api/admin/home", Set.of(HttpMethod.GET),
-			"/api/admin/home/profile", Set.of(HttpMethod.PUT),
-			"/api/admin/home/bubbles", Set.of(HttpMethod.POST),
-			"/api/admin/home/bubbles/{id}", Set.of(HttpMethod.PUT, HttpMethod.DELETE),
-			"/api/admin/home/bubbles/groups/{group}/order", Set.of(HttpMethod.PUT));
+	public static final Map<String, Set<HttpMethod>> INTENDED = Map.ofEntries(
+			Map.entry("/api/admin/home", Set.of(HttpMethod.GET)),
+			Map.entry("/api/admin/home/profile", Set.of(HttpMethod.PUT)),
+			Map.entry("/api/admin/home/bubbles", Set.of(HttpMethod.POST)),
+			Map.entry("/api/admin/home/bubbles/{id}", Set.of(HttpMethod.PUT, HttpMethod.DELETE)),
+			Map.entry("/api/admin/home/bubbles/groups/{group}/order", Set.of(HttpMethod.PUT)),
+			Map.entry("/api/admin/home/steps", Set.of(HttpMethod.POST)));
 
 	private static final Pattern VARIABLE = Pattern.compile("\\{([^/{}]+)}");
 
