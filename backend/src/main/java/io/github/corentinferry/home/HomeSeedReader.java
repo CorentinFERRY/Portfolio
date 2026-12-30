@@ -92,6 +92,9 @@ public class HomeSeedReader {
 	}
 
 	private static List<HomeHobby> hobbies(List<HomeSeedFile.Hobby> hobbies) {
+		if (!HomeHobbies.fitsInList(hobbies.size())) {
+			throw refusal("mainHobbies: limit_reached");
+		}
 		return entities("mainHobbies", withoutNull("mainHobbies", hobbies),
 				(hobby, position) -> new HomeHobby(hobby.title(), hobby.description(), position));
 	}
