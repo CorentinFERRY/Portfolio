@@ -135,6 +135,21 @@ public class HomeContentWriteService {
 		return AdminHomeResponse.Step.of(steps.save(step));
 	}
 
+	/**
+	 * Replaces every value of a step, all or nothing; the step keeps its id and
+	 * its place, and an absent optional value is cleared. The refusals come in a
+	 * fixed order: the absent profile, the unknown id, then the content rules. No
+	 * limit, since no step is added, and no duplicate rule. No save: the step is
+	 * managed by the transaction, so its changes are flushed at the commit.
+	 */
+	@Transactional
+	public void updateStep(long id, StepType type, String title, String place, String detail, Integer startYear,
+			Integer startMonth, Integer endYear, Integer endMonth) {
+		requireProfile();
+		HomeStep step = steps.findById(id).orElseThrow(StepNotFoundException::new);
+		step.update(type, title, place, detail, startYear, startMonth, endYear, endMonth);
+	}
+
 	/** Checked before the content rules, so that an absent profile is answered first. */
 	private HomeProfile requireProfile() {
 		return profiles.findById(PROFILE_ID).orElseThrow(HomeUnavailableException::new);

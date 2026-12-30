@@ -44,7 +44,8 @@ public final class AdminHomeRoutes {
 			Map.entry("/api/admin/home/bubbles", Set.of(HttpMethod.POST)),
 			Map.entry("/api/admin/home/bubbles/{id}", Set.of(HttpMethod.PUT, HttpMethod.DELETE)),
 			Map.entry("/api/admin/home/bubbles/groups/{group}/order", Set.of(HttpMethod.PUT)),
-			Map.entry("/api/admin/home/steps", Set.of(HttpMethod.POST)));
+			Map.entry("/api/admin/home/steps", Set.of(HttpMethod.POST)),
+			Map.entry("/api/admin/home/steps/{id}", Set.of(HttpMethod.PUT)));
 
 	private static final Pattern VARIABLE = Pattern.compile("\\{([^/{}]+)}");
 
