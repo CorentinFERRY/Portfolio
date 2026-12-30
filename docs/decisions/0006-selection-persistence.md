@@ -214,6 +214,25 @@ The decisions above on the selection do not change.
 
 - `CREATE TABLE IF NOT EXISTS` never changes a table that already exists. If
   the form of a table changes before Flyway, the local H2 file must be
-  deleted, which erases both the selection and the home content.
+  deleted, which erases both the selection and the home content. Superseded by
+  the slice 11d amendment below: the file is moved, not deleted.
 - `ddl-auto=validate` checks the columns and their types, not their length nor
   the constraints (ADR 0019).
+
+## Amendment: slice 11d, group 5 (2026-12-30)
+
+Since slice 11d, the administrator can change the profile and the bubbles of
+the home page (ADR 0021). The local H2 file therefore holds content entered by
+hand, which the initial content file cannot give back.
+
+### Decisions
+
+- **When the form of a table changes before Flyway, the local H2 file is moved
+  out of `backend/data/`, not deleted.** The backend is stopped first, and the
+  next start creates a new database. The moved file keeps the selection and
+  the home content.
+
+### Limits
+
+- Nothing copies the old content into the new database: the selection and the
+  changes of the administrator have to be entered again.
