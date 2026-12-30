@@ -47,4 +47,14 @@ public class AdminHomeHobbyController {
 		homeContentWriteService.deleteHobby(HomePathVariables.id(id));
 	}
 
+	/**
+	 * Not under /hobbies: a DELETE on /hobbies/order would reach the route of one
+	 * hobby and be answered 400, as an unusable id, instead of 405.
+	 */
+	@PutMapping("/api/admin/home/order/hobbies")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void orderHobbies(@RequestBody AdminOrderRequest request) {
+		homeContentWriteService.orderHobbies(request.ids());
+	}
+
 }

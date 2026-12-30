@@ -34,7 +34,7 @@ import java.util.Locale;
  * <li>An id that no bubble, no step or no main hobby has: 404.</li>
  * <li>A bubble already in its group, a group of bubbles, a timeline or a list
  * of main hobbies already full, or an order made from an outdated group of
- * bubbles or an outdated timeline: 409.</li>
+ * bubbles, an outdated timeline or an outdated list of main hobbies: 409.</li>
  * <li>The unique constraint of the bubbles: 409. It is recognised by its name
  * only: a primary key has the same SQLState and the same kind.</li>
  * <li>Any other failure of the database: 500, with one ERROR line naming the
