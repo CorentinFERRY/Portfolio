@@ -197,6 +197,21 @@ public class HomeContentWriteService {
 		return AdminHomeResponse.Hobby.of(hobbies.save(hobby));
 	}
 
+	/**
+	 * Replaces both texts of a main hobby, all or nothing; the hobby keeps its id
+	 * and its place. Both are required: an absent text is refused, never cleared
+	 * nor kept. The refusals come in a fixed order: the absent profile, the
+	 * unknown id, then the content rules. No limit, since no hobby is added, and
+	 * no duplicate rule. No save: the hobby is managed by the transaction, so its
+	 * changes are flushed at the commit.
+	 */
+	@Transactional
+	public void updateHobby(long id, String title, String description) {
+		requireProfile();
+		HomeHobby hobby = hobbies.findById(id).orElseThrow(HobbyNotFoundException::new);
+		hobby.update(title, description);
+	}
+
 	/** Checked before the content rules, so that an absent profile is answered first. */
 	private HomeProfile requireProfile() {
 		return profiles.findById(PROFILE_ID).orElseThrow(HomeUnavailableException::new);
