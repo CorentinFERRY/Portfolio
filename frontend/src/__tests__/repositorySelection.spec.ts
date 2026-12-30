@@ -107,18 +107,18 @@ describe('request', () => {
 })
 
 describe('csrf fetch of several changes', () => {
-  it('sends two simultaneous changes after a single csrf fetch', async () => {
+  it('sends two simultaneous changes one after the other, each after its own csrf fetch', async () => {
     await Promise.all([change('PUT', 1), change('DELETE', 2)])
 
-    expect(summary()).toEqual([CSRF, selectionOf('PUT', 1), selectionOf('DELETE', 2)])
+    expect(summary()).toEqual([CSRF, selectionOf('PUT', 1), CSRF, selectionOf('DELETE', 2)])
   })
 
-  it('rejects both changes when the shared fetch fails, then fetches again', async () => {
+  it('rejects each change whose own csrf fetch fails, then fetches again', async () => {
     csrfReply = { status: 500, body: { error: SENTINEL } }
 
     const errors = await Promise.all([caught(change('PUT', 1)), caught(change('DELETE', 2))])
 
-    expect(summary(), 'requests of the two failed changes').toEqual([CSRF])
+    expect(summary(), 'requests of the two failed changes').toEqual([CSRF, CSRF])
     // Together, so that neither check can hide the other.
     expect(
       errors.map((error) => (error as Error).constructor),
@@ -130,6 +130,7 @@ describe('csrf fetch of several changes', () => {
     await Promise.allSettled([change('PUT', 3)])
 
     expect(summary(), 'requests once a new change is made').toEqual([
+      CSRF,
       CSRF,
       CSRF,
       selectionOf('PUT', 3),
