@@ -21,7 +21,7 @@ import jakarta.persistence.Table;
  */
 @Entity
 @Table(name = "home_step")
-public class HomeStep {
+public class HomeStep implements OrderedElement {
 
 	private static final int MAX_TITLE = 120;
 	private static final int MAX_PLACE = 120;
@@ -81,6 +81,35 @@ public class HomeStep {
 			throw new ContentRuleViolation("step.endYear", ContentRule.MISSING);
 		}
 		requireEndNotBeforeStart(startYear, startMonth, endYear, endMonth);
+		this.position = ContentRules.position("step.position", position);
+	}
+
+	/**
+	 * Replaces every value, all or nothing: a refused value leaves the step as it
+	 * was. An absent optional value is cleared. The id and the position never
+	 * change here.
+	 */
+	public void update(StepType type, String title, String place, String detail, Integer startYear,
+			Integer startMonth, Integer endYear, Integer endMonth) {
+		HomeStep candidate = new HomeStep(type, title, place, detail, startYear, startMonth, endYear, endMonth,
+				position);
+		this.type = candidate.type;
+		this.title = candidate.title;
+		this.place = candidate.place;
+		this.detail = candidate.detail;
+		this.startYear = candidate.startYear;
+		this.startMonth = candidate.startMonth;
+		this.endYear = candidate.endYear;
+		this.endMonth = candidate.endMonth;
+	}
+
+	/**
+	 * Moves the step in the timeline; a refused position leaves it as it was.
+	 * Unlike {@link HomeBubble#moveTo}, it does not check the other values again:
+	 * the schema does not compare the end with the start, so a stored step may
+	 * break that rule, and it must not block the renumbering of all the others.
+	 */
+	public void moveTo(int position) {
 		this.position = ContentRules.position("step.position", position);
 	}
 
