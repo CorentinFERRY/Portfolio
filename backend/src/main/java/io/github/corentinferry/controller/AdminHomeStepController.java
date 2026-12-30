@@ -48,4 +48,14 @@ public class AdminHomeStepController {
 	public void deleteStep(@PathVariable String id) {
 		homeContentWriteService.deleteStep(HomePathVariables.id(id));
 	}
+
+	/**
+	 * Not under /steps: a DELETE on /steps/order would reach the route of one
+	 * step and be answered 400, as an unusable id, instead of 405.
+	 */
+	@PutMapping("/api/admin/home/order/steps")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void orderSteps(@RequestBody AdminOrderRequest request) {
+		homeContentWriteService.orderSteps(request.ids());
+	}
 }

@@ -165,6 +165,19 @@ public class HomeContentWriteService {
 		DisplayOrder.closeRanksWithout(present, id);
 	}
 
+	/**
+	 * Gives the steps of the timeline, education and experience mixed, the
+	 * positions 0 to n-1, in the order of the ids, which the caller has checked
+	 * to be distinct. The absent profile is refused first, then a list that is
+	 * not exactly the timeline: the page it was made from is outdated, and
+	 * nothing is changed.
+	 */
+	@Transactional
+	public void orderSteps(List<Long> ids) {
+		requireProfile();
+		DisplayOrder.apply(steps.findAllByOrderByPositionAscIdAsc(), ids);
+	}
+
 	/** Checked before the content rules, so that an absent profile is answered first. */
 	private HomeProfile requireProfile() {
 		return profiles.findById(PROFILE_ID).orElseThrow(HomeUnavailableException::new);
