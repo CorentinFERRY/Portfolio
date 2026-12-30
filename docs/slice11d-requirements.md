@@ -158,7 +158,7 @@ red.
 
 ## Debt
 
-- `testsupport.HomeTables.clear` builds `"DELETE FROM " + table` since slice 11b, against the rule of section 9 of `AGENTS.md` (no SQL built by concatenation, even with a constant). It is fixed at the closing of slice 11d, in a separate `test(home)` commit, with the changed fingerprints announced.
+- `testsupport.HomeTables.clear` builds `"DELETE FROM " + table` since slice 11b, against the rule of section 9 of `AGENTS.md` (no SQL built by concatenation, even with a constant). It is fixed at the closing of slice 11d, in a separate `test(home)` commit, with the changed fingerprints announced. Settled in group 5 (R91).
 
 # Slice 11d requirements traceability, group 2
 
@@ -358,14 +358,15 @@ proven since slice 11b by `HomeSeederTest#refusesToStartOnABrokenRule`.
 
 ## Debt
 
-- The `insert` helpers of `HomeProfileSchemaTest` and `HomeProfileIdentitySchemaTest` build the list of columns by concatenation (`String.join` of the keys of the test), the values being bound with `?`. It is fixed with `HomeTables.clear`, at the closing of slice 11d.
+- The `insert` helpers of `HomeProfileSchemaTest` and `HomeProfileIdentitySchemaTest` build the list of columns by concatenation (`String.join` of the keys of the test), the values being bound with `?`. It is fixed with `HomeTables.clear`, at the closing of slice 11d. Settled in group 5 ("Literal SQL").
 
 ## Open point for ADR 0021
 
 The LinkedIn rule accepts a query, a fragment, a sub-path, a trailing slash
 and `%2F`, and, deduced from the bytecode without being run, an empty port
 (`https://linkedin.com:/in/x`). The GitHub rule refuses all of them. Whether
-the LinkedIn rule is tightened is decided in ADR 0021.
+the LinkedIn rule is tightened is decided in ADR 0021. Answered there: it stays
+as it is. The empty port was then observed in group 5, request 9.
 
 # Slice 11d requirements traceability, group 3
 
@@ -603,8 +604,8 @@ The 7 assertions never red, by file and line:
 ## Debt
 
 - `adminToken()` is still copied between `HomeWriteErrorLeakTest` and `StrictJsonBodyLeakTest` (group 1). `testsupport.ProductionAdminToken` could replace both; it is done only if one of them changes for another reason.
-- `testsupport.HomeTables.clear` and the lists of columns built by concatenation in the schema tests: fixed at the closing of the slice, in group 5.
-- AS sends its requests to the paths as they are declared. A route with a variable, in group 4, will need an example value for each variable, and a test that fails when a variable has none. Each new route must also be declared in `INTENDED`, the methods AS expects; otherwise `AS#refusesUnmappedMethods` fails.
+- `testsupport.HomeTables.clear` and the lists of columns built by concatenation in the schema tests: fixed at the closing of the slice, in group 5. Settled in group 5 (R91, "Literal SQL").
+- AS sends its requests to the paths as they are declared. A route with a variable, in group 4, will need an example value for each variable, and a test that fails when a variable has none. Each new route must also be declared in `INTENDED`, the methods AS expects; otherwise `AS#refusesUnmappedMethods` fails. Settled in group 4 (R90).
 
 # Slice 11d requirements traceability, group 4
 
@@ -921,7 +922,7 @@ What the tests cannot see:
 - The message of H2 for a refused CHECK quotes no value. So `AdminBubbleDeleteFailureTest.java:129` proves only that our code does not write a label it has read (MW249), not that a message of the database stays inside. That is proven by BX, where H2 quotes the witness.
 - `BK#refusalLeaksNothing` [1], the unreadable JSON: MW209 proves the refusal, not the absence of a leak. The absence is proven by MW151 on the profile, with the same handler.
 - "Witness in the answer" was not seen red in C7. It was by MW12 (group 1) and MW154 (group 3), for the body of the 500.
-- The empty body of the 403 in BS is the one of MockMvc, which does not go through `/error`. The real body will be seen in the curl scenario of group 5.
+- The empty body of the 403 in BS is the one of MockMvc, which does not go through `/error`. The real body will be seen in the curl scenario of group 5. Seen there: `timestamp`, `status`, `error` and `path` only (group 5, "The 403 and the 401").
 - The paths refused by the firewall of Spring (an encoded slash such as `a%2Fb`, or `;`) are not tested.
 
 What the routes do not do:
@@ -933,4 +934,134 @@ What the routes do not do:
 
 - The pattern of an id is written twice, in `selection.AdminRepositoryService` and in `controller.HomePathVariables`. This was accepted when the plan of the group was approved.
 - `adminToken()` is still copied between `HomeWriteErrorLeakTest` and `StrictJsonBodyLeakTest`, as in group 3. Group 4 adds no copy.
-- `testsupport.HomeTables.clear` still builds its SQL by concatenation. It is fixed at the closing of the slice, in group 5, with the lists of columns of the schema tests.
+- `testsupport.HomeTables.clear` still builds its SQL by concatenation. It is fixed at the closing of the slice, in group 5, with the lists of columns of the schema tests. Settled in group 5 (R91, "Literal SQL").
+
+# Slice 11d requirements traceability, group 5
+
+Date: 2026-12-30
+Slice: 11d (admin writes of the home content), group 5 (closing: literal SQL in
+the tests, full build, requests sent to the packaged jar, documentation)
+
+## Rule
+
+The rule of group 1 applies. Group 5 adds one requirement, R91, and four
+mutations, MW260 to MW263. No production code changed. Each mutation was
+written down, with its exact form and the red expected, before it was played.
+The decisions of the slice are recorded in
+`docs/decisions/0021-admin-home-writes.md`.
+
+Short names used below: HT is `home.HomeTablesTest`, PIS is
+`HomeProfileIdentitySchemaTest`. A number in brackets is the index of a case of
+a parameterized test, a number after a colon a line of the test file.
+
+## Counts
+
+One test class added, `home.HomeTablesTest`: 1 `@Test` method, 1 executed case.
+
+Whole backend suite, by `./mvnw clean verify`: `Tests run: 1852, Failures: 0,
+Errors: 0, Skipped: 0` followed by `BUILD SUCCESS`; 178 surefire reports. The
+group 5 delta is 1 case and 1 report over the group 4 total of 1851 cases and
+177 reports.
+
+## Requirement and observed mutations
+
+| # | Requirement | Test | Mutation observed red | State |
+| --- | --- | --- | --- | --- |
+| R91 | `testsupport.HomeTables.clear` empties each of the four tables of the home content; the counts before, one row in each table, are in the same assertion | `HT#clearEmptiesTheFourTables` :49 | MW260, MW261, MW262, MW263 | Proven |
+
+| # | Mutation | Class run | Observed red | Verdict |
+| --- | --- | --- | --- | --- |
+| MW260 | Test support mutation: the `DELETE` of `home_profile` replaced by an empty line | HT | HT :49, `after [1, 0, 0, 0]` | As announced, 1 failure |
+| MW261 | The same for `home_bubble` | HT | HT :49, `after [0, 1, 0, 0]` | As announced, 1 failure |
+| MW262 | The same for `home_step` | HT | HT :49, `after [0, 0, 1, 0]` | As announced, 1 failure |
+| MW263 | The same for `home_hobby` | HT | HT :49, `after [0, 0, 0, 1]` | As announced, 1 failure |
+
+## Literal SQL
+
+- `HomeTables.clear`, and the row counts of `HomeReadServiceAbsenceTest` and `SeedStartup`, name each table in a literal statement.
+- The `insert` helpers of the five schema tests (`HomeProfileSchemaTest`, `HomeProfileIdentitySchemaTest`, `HomeBubbleSchemaTest`, `HomeStepSchemaTest`, `HomeHobbySchemaTest`) use a literal statement with named parameters.
+- **Guard on the columns.** With named parameters, a value whose name is in no parameter would be ignored in silence. Each helper therefore refuses a row that holds a name outside `COLUMNS`, the set of the columns of its table. No mutation targets this guard.
+- No assertion of these eight files changed.
+
+The schema tests were proven again after the change, by mutations of
+`schema.sql` that had already been played, with the same tests and the same
+cases red as before:
+
+| # | Mutation | Observed red |
+| --- | --- | --- |
+| MW71 | `full_name` without `NOT NULL` | 1 failure in PIS |
+| MW72 | `github_url` with `NOT NULL` | 1 failure in PIS, 3 errors in the classes of group 2 |
+| MW73 | `full_name` of 80 | 2 failures in PIS |
+| MW74 | `github_url` of 255 | 2 failures in PIS |
+| MW95 | `github_url` refuses the valid row | 2 failures in PIS |
+| MH119 | `home_profile.location` of 80 | 2 failures in `HomeProfileSchemaTest` |
+| MH162 | `home_bubble.label` of 40 | 2 failures in `HomeBubbleSchemaTest` |
+| MH267 | `home_step.place` of 120 | 2 failures in `HomeStepSchemaTest` |
+| MH331 | `home_hobby.description` of 1000 | 2 failures in `HomeHobbySchemaTest` |
+
+The five MW replays replace the first runs in the crossing. The four MH
+mutations belong to slice 11b and are not in it.
+
+## Crossing
+
+Crossing of every assertion added by the slice (groups 1 to 5) with the reds of
+the 266 runs: 236 assertions, 227 seen red by an assertion failure, 0 seen red
+by an error only, 9 never red, 0 red outside an assertion. 73 reds fell in
+tests that the slice did not change, and 11 errors are not counted. The 9
+assertions never red, the 73 reds and the 11 errors are those of group 4.
+
+## Requests to the packaged jar
+
+`OBSERVE` on 2026-12-23. The jar of the full build was started on a new
+database, with dummy values, and requested with curl 8.18.0 over plain HTTP on
+`localhost`. Curl kept and sent back the two `Secure` cookies.
+
+After `Started PortfolioBackendApplication`, `GET /api/home` answered 503 once,
+then 200 less than 0.4 s later: the initial content is saved after that line.
+
+The paths of requests 4 to 18, except 8, are under `/api/admin/home`.
+
+| # | Request | Answer |
+| --- | --- | --- |
+| 1 | `GET /api/auth/csrf` | 204, CSRF cookie |
+| 2 | `POST /api/auth/login` | 204, session cookie, CSRF cookie cleared |
+| 3 | `GET /api/auth/csrf` | 204, new CSRF cookie |
+| 4 | `GET` | 200, with the ids |
+| 5 | `PUT /profile`, 12 values | 204, empty |
+| 6 | `POST /bubbles`, a new label in `TOOL` | 201, `id` and `label` |
+| 7 | The same `POST` | 409 `duplicate_bubble` |
+| 8 | `GET /api/home`, without a cookie | 200, new profile, new bubble last in `TOOL`, no id |
+| 9 | `PUT /profile`, LinkedIn link with an empty port | 204, empty |
+| 10 | `GET` | 200, the link as it was sent, `:` included |
+| 11 | `POST /bubbles`, both cookies, without the CSRF header | 403 |
+| 12 | `POST /bubbles`, without any cookie | 403, same body: the CSRF check comes first |
+| 13 | `POST /bubbles`, valid CSRF token, without a session | 401 `unauthorized` |
+| 14 | `PUT /bubbles/{id}`, a new label | 204, empty |
+| 15 | `PUT /bubbles/groups/TOOL/order`, reversed | 204, empty |
+| 16 | `GET` | 200, reversed order, new label |
+| 17 | `DELETE /bubbles/{id}` | 204, empty |
+| 18 | `PUT /profile`, GitHub link with two segments | 400 `invalid_content`, `profile.githubUrl`, `github_path`, without the value |
+| 19 | `GET /api/home` | 200, without the deleted bubble nor those of 11 to 13, order of 15 without it, profile of 9 |
+
+No line of the output was at WARN or ERROR, and none held the password, its
+hash, the JWT secret, the GitHub token, the session or CSRF tokens, the labels
+or the values of the profile that were sent.
+
+### The 403 and the 401
+
+The body of the 403 of requests 11 and 12, with an example timestamp:
+
+```json
+{"timestamp":"2026-01-01T00:00:00.000Z","status":403,"error":"Forbidden","path":"/api/admin/home/bubbles"}
+```
+
+It holds neither message, nor stack, nor a value that was sent. The body of the
+401 of request 13 is `{"error":"unauthorized"}`. The three answers carry the
+CSP, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`,
+`X-Frame-Options: DENY` and `Cache-Control: no-cache, no-store, max-age=0,
+must-revalidate`.
+
+## Limits
+
+- The CSRF cookie is cleared by the answer to every authenticated request (ADR 0021). Curl read the token of request 3 from a file that it did not write again, so the sequence of a browser was not run.
+- The query, the fragment, the sub-path and `%2F` in a LinkedIn link stay deduced from the code. Only the trailing slash is tested, and the empty port observed.
