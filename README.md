@@ -143,7 +143,7 @@ effect on a database already filled. To start without this content, add
 
 To start again from an empty database, stop the backend, then delete
 `backend/data/portfolio.mv.db`. **This also erases the selection of published
-repositories.**
+repositories, and the changes made by the admin to the home content.**
 
 A database created before slice 11d has no `full_name` column in
 `home_profile`, and `schema.sql` never changes a table that already exists. The
@@ -279,15 +279,17 @@ Two things the hook does not cover, both documented in AGENTS.md section 6:
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on pushes and pull requests to `develop` and
-`main`, with two jobs:
+`main`, with three jobs:
 
 - `check-commits` runs both script test suites, then checks every commit
   message of the event range with `.github/scripts/check-commits.sh`, which
   reuses the hook above. On a pull request it also checks the title as GitHub
   will write it after the squash merge.
 - `backend-build` runs `./mvnw clean verify` in `backend/` with Java 21.
+- `frontend-build` runs `npm ci`, `npm test`, `npm run type-check` and
+  `npm run build` in `frontend/` with the Node version of `frontend/.nvmrc`.
 
-Both suites run locally with:
+Both script test suites run locally with:
 
 ```sh
 sh .githooks/commit-msg.test.sh
@@ -295,7 +297,7 @@ sh .github/scripts/check-commits.test.sh
 ```
 
 The workflow uses no repository secret, only the automatic read-only token
-used by the checkout and the Java setup actions; the values of the event
+used by the checkout, Java setup and Node setup actions; the values of the event
 reach the script through environment variables only. The reasoning is recorded in
 `docs/decisions/0003-ci-workflow.md`.
 
