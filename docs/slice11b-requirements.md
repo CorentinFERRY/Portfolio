@@ -438,7 +438,8 @@ No mutation of group 2 survived.
   (`DataIntegrityViolationException` and its cause) keeps the database
   message, so the value: whoever handles it must neither log it nor return
   it. No endpoint writes the home content in slice 11b; slice 11d must prove
-  it on the real output and the HTTP response.
+  it on the real output and the HTTP response. Settled in slice 11d (R8, R11,
+  R53 and R54 for the profile, R88 for the bubbles).
 - `LIMITE` R44: the schema is a net, not the exact limit. It accepts a label
   of 41 to 80 code points of one UTF-16 unit each, which Java refuses.
 - `LIMITE` R49: `HomeBubbles.requireDistinct` has no caller in production
@@ -643,6 +644,7 @@ which gained the code `end_before_start`; its class still runs 171 cases.
 - `LIMITE` R82: as for R30, only the logs are covered. The exception of a
   refusal keeps the database message, so the start of the value. No endpoint
   writes a step in slice 11b; slice 11d must prove it on the HTTP response.
+  Settled in slice 11d2 (R27).
 - The 4 errors of MH284 are not counted by the crossing: those tests store a
   step without a place, which the swap sends to the title column, so the
   `NOT NULL` refuses the insertion before any assertion. Their assertions are
@@ -779,10 +781,11 @@ the previous groups was changed, and no rule code was added: R10 still holds
 - `LIMITE` R98: as for R30, only the logs are covered. The exception of a
   refusal keeps the database message, so the start of the value. No endpoint
   writes a hobby in slice 11b; slice 11d must prove it on the HTTP response.
+  Settled in slice 11d2 (R50).
 - Debt: the Java check of the position is written three times, in
   `HomeBubble`, `HomeStep` and `HomeHobby`. It was not factored out here, to
   leave the classes already mutated untouched; it is to be considered in
-  slice 11d, with the renumbering of the positions.
+  slice 11d, with the renumbering of the positions. Settled in slice 11d (R1).
 - MH347 and MH348 add an exception that does not quote the value, as MH182
   and MH183 do, so that only the targeted test turns red.
 - Before the implementation, the tests of R89, R93, R96, R97 and R98 were red
@@ -1007,7 +1010,8 @@ insert their own rows. No rule code was added: R10 still holds 19 codes.
   quotes the whole stored row of the profile, here the content shipped with
   the application. It was seen only in the exception received by the test,
   never in the output of the application. Slice 11d, which writes the profile,
-  must prove that the HTTP response holds nothing of it.
+  must prove that the HTTP response holds nothing of it. Settled in slice 11d
+  (R8, R11, R53 and R54).
 - MH365, MH375 and MH413 are artificial: no option of Jackson accepts a word
   for an integer or a truncated document, and MH413 changes the test itself.
 - The refusal at commit is proven with a fake transaction manager: the schema

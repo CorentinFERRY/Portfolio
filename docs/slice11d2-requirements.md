@@ -1,10 +1,11 @@
-# Slice 11d2 requirements traceability, groups 1 and 2
+# Slice 11d2 requirements traceability, groups 1 to 3
 
 Date: 2026-12-30
 Slice: 11d2 (admin writes of the steps and of the main hobbies), group 1 (admin
-creation, update, deletion and ordering of the steps) and group 2 (the same
-writes for the main hobbies). Group 1 comes first, up to its "Debt"; group 2
-follows under its own title, with the same sections.
+creation, update, deletion and ordering of the steps), group 2 (the same
+writes for the main hobbies) and group 3 (the closing). Group 1 comes first, up
+to its "Debt"; group 2 follows under its own title, with the same sections;
+group 3 comes last.
 
 ## Rule
 
@@ -23,7 +24,7 @@ Each mutation was written down, with the classes run and the reds expected,
 before it was played. Each one was made on a clean tree, run on the named test
 classes only, then restored with `git restore --worktree`, and `git diff` was
 empty again. 85 mutations, 85 runs. ADR 0021 will be completed at the end of
-the slice.
+the slice. Done in group 3.
 
 Short names used below: SU is `HomeStepUpdateTest`, ST is `HomeStepsTest`, RL is
 `HomeSeedReaderStepLimitTest`, SL is `HomeSeederStepLimitTest`, PC is
@@ -263,7 +264,7 @@ come before all of them:
 - One sequence of positions for the whole timeline, education and experience mixed (MX58). No request holds a position.
 - A new step goes after the last position, not at the number of steps, since there may be gaps (MX20). A deletion and an order close them.
 - The update replaces every value: an optional value left out is cleared (MX8, MX39).
-- `limit_reached` and `stale_order` write no line at WARN or ERROR. ADR 0021 only deduced it from the code. It is proven here for the steps: MX81 and MX82 make each handler write one line, and `PK#refusalWritesNoLine` turns red. The bubbles share these two handlers. The ADR will be completed at the closing of the slice.
+- `limit_reached` and `stale_order` write no line at WARN or ERROR. ADR 0021 only deduced it from the code. It is proven here for the steps: MX81 and MX82 make each handler write one line, and `PK#refusalWritesNoLine` turns red. The bubbles share these two handlers. The ADR will be completed at the closing of the slice. Done in group 3.
 - C8 and C9 add tests only. They were green when written, so the mutations alone prove them.
 
 ## Crossing
@@ -301,7 +302,7 @@ What the tests cannot see:
 - "Unreadable body" and "invalid id" are not ordered by a test (R18): both give the same 400 `invalid_request`.
 - H2 quotes no value when it refuses a CHECK. So PF :129 proves only that our code does not write a text it has read (MX59), not that a message of the database stays inside. That is proven by PX, where H2 quotes the witness.
 - PK :145 [1], the unreadable JSON: MX69 proves the refusal, not the absence of a leak. The absence is proven in slice 11d on the profile, with the same handler (MW151).
-- The body of the 403 is empty in PS, because MockMvc does not go through `/error`. The real body will be read with curl at the closing of the slice.
+- The body of the 403 is empty in PS, because MockMvc does not go through `/error`. The real body will be read with curl at the closing of the slice. Read there: `timestamp`, `status`, `error` and `path` only (group 3, "The 403 and the 401").
 
 ## Debt
 
@@ -600,8 +601,127 @@ What the tests cannot see:
 - A startup refused with 11 main hobbies was not played: HR proves the refusal of the reader, and SL the stop of the startup with 21 steps. That 11 main hobbies stop the startup too is deduced.
 - "Unreadable body" and "invalid id" are not ordered by a test (R42): both give the same 400 `invalid_request`.
 - H2 quotes no value when it refuses a CHECK. So HF :131 proves only that our code does not write a text it has read (MX141), not that a message of the database stays inside. That is proven by HX, where H2 quotes the witness.
-- The body of the 403 is empty in HS, because MockMvc does not go through `/error`. The real body will be read with curl at the closing of the slice.
+- The body of the 403 is empty in HS, because MockMvc does not go through `/error`. The real body will be read with curl at the closing of the slice. Read there: `timestamp`, `status`, `error` and `path` only (group 3, "The 403 and the 401").
 
 ## Debt
 
 - The private helpers that build the masked texts, `recordsSince`, `rows` and `masked`, are copied in three more classes, HF, HK and HX.
+
+# Slice 11d2 requirements traceability, group 3
+
+Date: 2026-12-30
+Slice: 11d2 (admin writes of the steps and of the main hobbies), group 3
+(closing: full build, requests sent to the packaged jar, final crossing,
+documentation)
+
+## Rule
+
+The rule of group 1 applies. Group 3 adds no requirement and no mutation, and
+changes neither the code nor the tests. The decisions of the slice are recorded
+in the slice 11d2 amendment of `docs/decisions/0021-admin-home-writes.md`.
+
+## Counts
+
+Whole backend suite, by `./mvnw -o clean verify` (Maven offline): `Tests run:
+2165, Failures: 0, Errors: 0, Skipped: 0` followed by `BUILD SUCCESS`; 203
+surefire reports. These are the counts of the end of group 2.
+
+## Crossing
+
+The crossing of every assertion added by the slice with the reds of the 160
+runs was made again, on the tests as they are at the end of group 2, and gave
+the same result: 128 assertions, 124 seen red by an assertion failure, 0 seen
+red by an error only, 4 never red, 0 red outside an assertion, 53 reds in tests
+that the slice did not change, 571 failures in all and no error.
+
+## Requests to the packaged jar
+
+`OBSERVE` on 2026-12-30. The jar of the full build was started on a new
+database, with dummy values only, and requested with curl 8.18.0 over plain
+HTTP on `localhost`. At the startup, `GET /api/home` answered 503 once, then
+200.
+
+Curl read its cookie file and wrote it again at each request, so a cookie
+cleared by an answer was gone from the next request. The CSRF header held the
+token found in that file; without the cookie, no header was sent.
+
+"T" marks a request sent right after its own `GET /api/auth/csrf`, which
+answered 204 each time. The paths are under `/api/admin/home`, except those
+that start with `/api`. The bodies hold a fixed marker in every text. An unknown
+id is one that no row has.
+
+| # | Request | Answer |
+| --- | --- | --- |
+| 1 | `GET /api/auth/csrf` | 204, CSRF cookie |
+| 2 | `POST /api/auth/login` | 204, session cookie, CSRF cookie cleared |
+| 3 | `GET` | 200, the 7 steps and the 2 main hobbies of the initial content, with their ids |
+| 4 | T, `POST /steps`, 8 values, spaces around the title | 201, `id` and the 8 values, title without these spaces |
+| 5 | T, `PUT /steps/{id}`, `type`, `title` and `startYear` only | 204, empty |
+| 6 | T, `PUT /order/steps`, the new step first | 204, empty |
+| 7 | `GET /api/home`, without a cookie | 200, 8 steps, the new one first, its values left out in 5 at `null`, no id |
+| 8 | T, `POST /steps`, end year before the start year | 400 `invalid_content`, `step.endYear`, `end_before_start` |
+| 9 | T, `PUT /steps/{id}`, same year, end month before the start month | 400 `invalid_content`, `step.endMonth`, `end_before_start` |
+| 10 | T, `PUT /steps/{id}`, unknown id | 404 `step_not_found` |
+| 11 | T, `PUT /order/steps`, one id missing | 409 `stale_order` |
+| 12 | T, `DELETE /steps/{id}` | 204, empty |
+| 13 | T, the same `DELETE` | 404 `step_not_found` |
+| 14 | T, `POST /hobbies` | 201, `id` and the 2 texts |
+| 15 | T, `PUT /hobbies/{id}` | 204, empty |
+| 16 | T, `PUT /order/hobbies`, the new main hobby first | 204, empty |
+| 17 | `GET /api/home`, without a cookie | 200, 3 main hobbies, the new one first with the texts of 15, the 7 initial steps in their order, no id |
+| 18 | T, `DELETE /hobbies/{id}`, unknown id | 404 `hobby_not_found` |
+| 19 | T, `PUT /order/hobbies`, one id missing | 409 `stale_order` |
+| 20 to 26 | T, `POST /hobbies`, seven times | 201 each, `id` and the 2 texts, up to 10 main hobbies |
+| 27 | T, `POST /hobbies` | 409 `limit_reached` |
+| 28 | T, `DELETE /hobbies/{id}` | 204, empty |
+| 29 | T, `POST /steps`, both cookies, without the CSRF header | 403, no cookie set |
+| 30 | T, `PUT /order/hobbies`, both cookies, without the CSRF header | 403, no cookie set |
+| 31 | T, `POST /steps`, valid CSRF token, without a session | 401 `unauthorized` |
+| 32 | T, `POST /hobbies`, valid CSRF token, without a session | 401 `unauthorized` |
+| 33 | `GET /api/auth/csrf` | 204, a token is in the file |
+| 34 | `GET` | 200, CSRF cookie cleared |
+| 35 | `POST /hobbies`, so without the CSRF cookie nor its header | 403, new CSRF cookie |
+| 36 | `GET /api/auth/csrf` | 204, no cookie set: the token of 35 is kept |
+| 37 | The same `POST` as 35 | 201, `id` and the 2 texts |
+| 38 | `GET` | 200, the 7 initial steps, 10 main hobbies, nothing of the refused requests |
+| 39 | `GET /api/home`, without a cookie | 200, the same content, no id |
+
+The output held 50 lines, none at WARN or ERROR and no stack. None held a text
+that was sent, the unknown id, the e-mail of the profile, the login, the
+password, its hash, the JWT secret, the GitHub token, nor a session or CSRF
+token. The same search found the marker and the tokens in the raw answers, so
+it does see them when they are there.
+
+### The 403 and the 401
+
+The body of the 403 of request 29, with an example timestamp. Those of 30 and
+35 differ by their `path` only:
+
+```json
+{"timestamp":"2026-01-01T00:00:00.000Z","status":403,"error":"Forbidden","path":"/api/admin/home/steps"}
+```
+
+It holds neither message, nor stack, nor a value that was sent. The body of the
+401 of requests 31 and 32 is `{"error":"unauthorized"}`. The five answers carry
+the CSP, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`,
+`X-Frame-Options: DENY` and `Cache-Control: no-cache, no-store, max-age=0,
+must-revalidate`.
+
+### The CSRF token
+
+Requests 33 to 37 show what ADR 0021 had deduced: a token is asked for, another
+authenticated request clears the cookie, and the write that follows gets a 403.
+With a token asked for just before it, the same write is accepted.
+
+ADR 0016 had deduced two facts from the bytecode of Spring Security. Both were
+observed here:
+
+- **A 403 sets a new CSRF cookie only when the request carried none.** 29 and 30 carried one, and their 403 sets nothing; 35 carried none, and its 403 sets one.
+- **`GET /api/auth/csrf` keeps a token that is already there, and sets no cookie.** 36 keeps the token of 35. The `GET` before 30, the one before 32 and 33 set nothing either.
+
+## Limits
+
+- Curl imitates the clearing of the cookie; it is not a browser. The sequence remains to be checked in a real one, in slice 11e.
+- The search of the output proves nothing for the presentation of the profile: that text holds accents, which the log may write in another form (deduced). R54 of slice 11d covers it, with a witness without accents.
+- The years and the months sent were not searched for in the output, where they could not be told from the dates of the lines.
+- Two requests at the same time are still not tested, for the steps as for the main hobbies: see the limits of groups 1 and 2.
