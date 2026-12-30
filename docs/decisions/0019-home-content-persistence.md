@@ -47,7 +47,8 @@ Findings use the classification of ADR 0010 (`OBSERVE`, `DEDUIT`, `LIMITE`,
   on the clock.
 - **Order.** Each list has a `position`, zero or more, without `UNIQUE`: gaps
   and equal positions are accepted, and the id decides between equal
-  positions. Slice 11d will renumber them.
+  positions. Slice 11d will renumber them. Done in slice 11d for the bubbles,
+  in slice 11d2 for the steps and the main hobbies.
 - **Duplicate bubbles.** Two labels of a group that differ only by case are
   the same one. Java computes a key (`label_key`: the normalized label in
   lower case with `Locale.ROOT`, then NFC), and the table holds
@@ -245,18 +246,19 @@ Slice 11d, admin writes:
   the output. It must be translated without being chained, and tested on the
   real output and on the HTTP response. Answered in ADR 0021 for the profile
   and the bubbles; postponed to slice 11d2 for the steps and the hobbies.
+  Done there, see the slice 11d2 amendment below.
 - `POINT OUVERT`: the violation of a duplicate bubble does not say which one
   it is. Answered below: not needed by the admin writes.
 - `POINT OUVERT`: no maximum number of bubbles, steps or hobbies. Answered in
   ADR 0021 for the bubbles, 20 per group; postponed to slice 11d2 for the
-  steps and the hobbies.
+  steps and the hobbies. Done there, see the slice 11d2 amendment below.
 - `POINT OUVERT`: swapping two labels of a group in one transaction may break
   the `UNIQUE` constraint on the way. Answered below: not offered.
 - `POINT OUVERT`: the positions have to be renumbered. Their check is written
   three times (`HomeBubble`, `HomeStep`, `HomeHobby`), and could then be
   shared. Answered in ADR 0021 for the bubbles; the check is shared by the
   three entities; the renumbering of the steps and the hobbies is postponed
-  to slice 11d2.
+  to slice 11d2. Done there, see the slice 11d2 amendment below.
 
 Slice 13, PostgreSQL, where nothing of this slice has run yet:
 
@@ -308,4 +310,29 @@ requirements (R1 to R91) in `docs/slice11d-requirements.md`.
 
 - The writes of the steps and of the main hobbies, with their maximum number,
   their renumbering and the HTTP answer of a refusal by the database (limit
-  R82 of slice 11b).
+  R82 of slice 11b). Done, see the amendment below.
+
+## Amendment: slice 11d2, group 3 (2026-12-30)
+
+Slice 11d2 adds the admin writes of the steps and of the main hobbies. Its
+decisions and limits are in the slice 11d2 amendment of
+`docs/decisions/0021-admin-home-writes.md`, its requirements (R1 to R52) in
+`docs/slice11d2-requirements.md`. The numbers below are those of that document,
+unless another slice is named.
+
+### Decisions
+
+- **20 steps and 10 main hobbies at most**, in the initial content too, where
+  the limit is checked before the elements themselves (R5, R32). A file with 21
+  steps stops the startup and saves nothing (R6); `DEDUIT` for 11 main hobbies,
+  from the refusal of the reader (R32).
+- **The deletion and the order renumber the whole list** from 0 to n-1 (R19,
+  R21, R43, R45). The steps are one list, education and experience mixed.
+- **A step or a main hobby that the database refuses shows no value.** The
+  exception still holds the message of the database, with the start of the
+  title. The answer is exactly 500 `internal_error`, with one ERROR line and
+  without the title (R27, R50). The limits R82 and R98 of slice 11b are closed.
+- **A renumbering checks the position only.** The schema is a net, so a direct
+  SQL insertion can store a step or a main hobby that the constructor would
+  refuse. Such a row does not block the renumbering of the others (R3, R30).
+- The schema does not change.
