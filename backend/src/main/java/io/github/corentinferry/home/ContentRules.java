@@ -21,6 +21,8 @@ public final class ContentRules {
 	private static final int MAX_EMAIL = 254;
 	private static final int MAX_EMAIL_LOCAL_PART = 64;
 	private static final String LINKEDIN_PROFILE_PATH = "/in/";
+	private static final String GITHUB_AUTHORITY = "github.com";
+	private static final int MAX_GITHUB_IDENTIFIER = 39;
 
 	private ContentRules() {
 	}
@@ -80,6 +82,27 @@ public final class ContentRules {
 	}
 
 	/**
+	 * An optional https link to one GitHub profile, at most 255 code points:
+	 * the authority is exactly github.com, then one identifier as GitHub
+	 * allows it, without query or fragment. The authority is compared whole,
+	 * since an empty port ({@code github.com:}) leaves {@code getPort()} at -1.
+	 */
+	public static String optionalGitHub(String field, String value) {
+		if (value == null) {
+			return null;
+		}
+		String link = text(field, value, MAX_LINK, false);
+		URI uri = httpsUri(field, link);
+		if (!GITHUB_AUTHORITY.equalsIgnoreCase(uri.getRawAuthority())) {
+			throw violation(field, ContentRule.GITHUB_HOST);
+		}
+		if (uri.getRawQuery() != null || uri.getRawFragment() != null || !isGitHubProfilePath(uri.getRawPath())) {
+			throw violation(field, ContentRule.GITHUB_PATH);
+		}
+		return link;
+	}
+
+	/**
 	 * An optional link to the CV: a root-relative path to a static file, or an
 	 * https URL, at most 255 code points. The path allows a short list of ASCII
 	 * characters only, so that no encoding, query or parent segment can slip
@@ -106,6 +129,17 @@ public final class ContentRules {
 			throw violation(field, ContentRule.MISSING);
 		}
 		return value;
+	}
+
+	/**
+	 * The place of an element in its list: zero or more. Gaps and equal
+	 * positions are accepted; the id decides between equal positions.
+	 */
+	public static int position(String field, int position) {
+		if (position < 0) {
+			throw violation(field, ContentRule.OUT_OF_RANGE);
+		}
+		return position;
 	}
 
 	private static String text(String field, String value, int maxCodePoints, boolean multiline) {
@@ -204,6 +238,17 @@ public final class ContentRules {
 			}
 		}
 		return true;
+	}
+
+	/** A single identifier: ASCII letters, digits and single hyphens, none at an edge, at most 39. */
+	private static boolean isGitHubProfilePath(String path) {
+		if (!path.startsWith("/")) {
+			return false;
+		}
+		String identifier = path.substring(1);
+		return !identifier.isEmpty() && identifier.length() <= MAX_GITHUB_IDENTIFIER
+				&& identifier.chars().allMatch(character -> isAsciiLetterOrDigit(character) || character == '-')
+				&& !identifier.startsWith("-") && !identifier.endsWith("-") && !identifier.contains("--");
 	}
 
 	private static boolean isPathCharacter(int character) {

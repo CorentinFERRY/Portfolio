@@ -12,8 +12,9 @@ public record HomeResponse(Profile profile, List<BubbleGroupLabels> bubbleGroups
 		List<Hobby> mainHobbies) {
 
 	/** The single profile. */
-	public record Profile(ProfileStatus status, Availability availability, String availabilityNote, String location,
-			String title, String presentation, String email, String linkedin, String cvLink, String workRhythm) {
+	public record Profile(String fullName, ProfileStatus status, Availability availability, String availabilityNote,
+			String location, String title, String presentation, String email, String linkedin, String githubUrl,
+			String cvLink, String workRhythm) {
 	}
 
 	/** The labels of one bubble group, in display order; empty when the group has none. */

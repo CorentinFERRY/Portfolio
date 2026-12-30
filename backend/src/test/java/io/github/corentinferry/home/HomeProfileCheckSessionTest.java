@@ -22,8 +22,8 @@ import static org.junit.jupiter.api.Assertions.fail;
 class HomeProfileCheckSessionTest {
 
 	private static final String INSERT = "INSERT INTO home_profile"
-			+ " (id, status, availability, location, title, presentation, email)"
-			+ " VALUES (?, ?, ?, ?, ?, ?, ?)";
+			+ " (id, status, availability, location, title, presentation, email, full_name)"
+			+ " VALUES (?, ?, ?, ?, ?, ?, ?, 'Someone Example')";
 
 	@ParameterizedTest(name = "{0}")
 	@ValueSource(strings = { "SEEKING_APPRENTICESHIP", "SEEKING_JOB", "IN_APPRENTICESHIP", "EMPLOYED",

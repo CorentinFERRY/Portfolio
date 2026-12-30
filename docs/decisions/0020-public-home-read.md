@@ -73,6 +73,7 @@ Findings use the classification of ADR 0010 (`OBSERVE`, `DEDUIT`, `LIMITE`,
 
 - `profile`: `status`, `availability`, `availabilityNote`, `location`,
   `title`, `presentation`, `email`, `linkedin`, `cvLink`, `workRhythm`.
+  Completed by the slice 11d amendment below: `fullName` and `githubUrl`.
 - `bubbleGroups`: an array of `{group, labels}`. The five groups are always
   there, a group without a bubble with `labels: []` (R5, R6). The other
   hobbies (`OTHER_HOBBY`) stay a bubble group, as in ADR 0019, and are not
@@ -141,7 +142,8 @@ the job of the page, in slice 11f.
 - `LIMITE`: with the default isolation, each read sees what was committed
   before it. Today only the seeder writes, in one transaction, and the
   profile is read first. Once slice 11d writes the profile and the bubbles
-  separately, a read could combine an old profile with new bubbles.
+  separately, a read could combine an old profile with new bubbles. Answered
+  in ADR 0021: accepted, as long as each write changes one table.
 - `LIMITE`: MO6 to MO8 (bubbles, steps, then hobbies read without
   `ORDER BY`) depend on H2, which gives the rows in the order of the primary
   key. To be played again on PostgreSQL in slice 13.
@@ -164,5 +166,29 @@ the job of the page, in slice 11f.
   `GET /api/home`, escaped rendering, `https:` check of the links, the
   relative CV link.
 - Slice 11d: the admin writes, and with them the risk of an old profile read
-  with new bubbles.
+  with new bubbles. Answered in ADR 0021.
 - Slice 13: MO6 to MO8 on PostgreSQL.
+
+## Amendment: slice 11d, group 5 (2026-12-30)
+
+Slice 11d adds two values to the profile and the first admin writes. Its
+decisions and limits are in `docs/decisions/0021-admin-home-writes.md`. The
+decisions above on the route, the 503 and the read transaction do not change.
+
+### Decisions
+
+- **`profile` has 12 fields**, in this order: `fullName`, `status`,
+  `availability`, `availabilityNote`, `location`, `title`, `presentation`,
+  `email`, `linkedin`, `githubUrl`, `cvLink`, `workRhythm`. `fullName` is
+  required; an absent `githubUrl` is a `null` that is present (R34 of slice
+  11d).
+- **The default isolation is kept.** A read never shows half of a write. It
+  can mix two distinct writes, and so show a combination that never existed.
+  It is to be reviewed if a write ever changes several tables (ADR 0021).
+
+### Observed
+
+- `OBSERVE` on 2026-12-23, with the packaged jar on a new database: after
+  `Started PortfolioBackendApplication`, `GET /api/home` answered 503 once,
+  then 200 less than 0.4 s later. The 503 of the first limit above was a
+  `DEDUIT` until then.

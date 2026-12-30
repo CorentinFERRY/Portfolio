@@ -43,10 +43,7 @@ public class HomeHobby {
 	public HomeHobby(String title, String description, int position) {
 		this.title = ContentRules.requiredLine("hobby.title", title, MAX_TITLE);
 		this.description = ContentRules.requiredText("hobby.description", description, MAX_DESCRIPTION);
-		if (position < 0) {
-			throw new ContentRuleViolation("hobby.position", ContentRule.OUT_OF_RANGE);
-		}
-		this.position = position;
+		this.position = ContentRules.position("hobby.position", position);
 	}
 
 	public Long id() {

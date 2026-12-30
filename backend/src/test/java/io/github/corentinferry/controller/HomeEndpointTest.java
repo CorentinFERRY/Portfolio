@@ -105,6 +105,7 @@ class HomeEndpointTest {
 				.andExpect(content().json("""
 						{
 						  "profile": {
+						    "fullName": "Someone Example",
 						    "status": "SEEKING_JOB",
 						    "availability": "AVAILABLE_LATER",
 						    "availabilityNote": "From September",
@@ -113,6 +114,7 @@ class HomeEndpointTest {
 						    "presentation": "First line\\nSecond line",
 						    "email": "someone@example.com",
 						    "linkedin": "https://www.linkedin.com/in/someone",
+						    "githubUrl": "https://github.com/someone",
 						    "cvLink": "/cv.pdf",
 						    "workRhythm": "Two weeks at school, two weeks at work"
 						  },
@@ -142,8 +144,8 @@ class HomeEndpointTest {
 	// R10
 	@Test
 	void keepsEveryAbsentOptionalAsNull() throws Exception {
-		profiles.save(new HomeProfile(ProfileStatus.SEEKING_JOB, Availability.AVAILABLE_LATER, null, "Nantes",
-				"Backend developer", "First line\nSecond line", "someone@example.com", null, null, null));
+		profiles.save(new HomeProfile("Someone Example", ProfileStatus.SEEKING_JOB, Availability.AVAILABLE_LATER, null,
+				"Nantes", "Backend developer", "First line\nSecond line", "someone@example.com", null, null, null, null));
 		steps.save(new HomeStep(StepType.EDUCATION, "Computer science degree", null, null, 2018, null, 2020, null, 0));
 
 		mockMvc.perform(get("/api/home"))
@@ -151,6 +153,7 @@ class HomeEndpointTest {
 				.andExpect(content().json("""
 						{
 						  "profile": {
+						    "fullName": "Someone Example",
 						    "status": "SEEKING_JOB",
 						    "availability": "AVAILABLE_LATER",
 						    "availabilityNote": null,
@@ -159,6 +162,7 @@ class HomeEndpointTest {
 						    "presentation": "First line\\nSecond line",
 						    "email": "someone@example.com",
 						    "linkedin": null,
+						    "githubUrl": null,
 						    "cvLink": null,
 						    "workRhythm": null
 						  },
@@ -190,6 +194,7 @@ class HomeEndpointTest {
 				.andExpect(content().json("""
 						{
 						  "profile": {
+						    "fullName": "Someone Example",
 						    "status": "IN_APPRENTICESHIP",
 						    "availability": "UNAVAILABLE",
 						    "availabilityNote": "From September",
@@ -198,6 +203,7 @@ class HomeEndpointTest {
 						    "presentation": "First line\\nSecond line",
 						    "email": "someone@example.com",
 						    "linkedin": "https://www.linkedin.com/in/someone",
+						    "githubUrl": "https://github.com/someone",
 						    "cvLink": "/cv.pdf",
 						    "workRhythm": "Two weeks at school, two weeks at work"
 						  },
@@ -232,9 +238,10 @@ class HomeEndpointTest {
 	// R12
 	@Test
 	void keepsTheTextAsItIs() throws Exception {
-		profiles.save(new HomeProfile(ProfileStatus.SEEKING_JOB, Availability.AVAILABLE_LATER, "From September",
-				"Nantes", "Backend developer", "Opening <b>&\"' tags\nSecond line", "someone@example.com",
-				"https://www.linkedin.com/in/someone", "/cv.pdf", "Two weeks at school, two weeks at work"));
+		profiles.save(new HomeProfile("Someone Example", ProfileStatus.SEEKING_JOB, Availability.AVAILABLE_LATER,
+				"From September", "Nantes", "Backend developer", "Opening <b>&\"' tags\nSecond line",
+				"someone@example.com", "https://www.linkedin.com/in/someone", "https://github.com/someone", "/cv.pdf",
+				"Two weeks at school, two weeks at work"));
 
 		mockMvc.perform(get("/api/home"))
 				.andExpect(status().isOk())
@@ -307,9 +314,9 @@ class HomeEndpointTest {
 	}
 
 	private static HomeProfile fullProfile(ProfileStatus status, Availability availability) {
-		return new HomeProfile(status, availability, "From September", "Nantes", "Backend developer",
-				"First line\nSecond line", "someone@example.com", "https://www.linkedin.com/in/someone", "/cv.pdf",
-				"Two weeks at school, two weeks at work");
+		return new HomeProfile("Someone Example", status, availability, "From September", "Nantes", "Backend developer",
+				"First line\nSecond line", "someone@example.com", "https://www.linkedin.com/in/someone",
+				"https://github.com/someone", "/cv.pdf", "Two weeks at school, two weeks at work");
 	}
 
 }

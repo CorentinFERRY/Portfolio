@@ -243,15 +243,20 @@ Slice 11d, admin writes:
   database. For a duplicate primary key, H2 quotes the whole row of the
   profile (MH431), seen only in the exception received by a test, never in
   the output. It must be translated without being chained, and tested on the
-  real output and on the HTTP response.
+  real output and on the HTTP response. Answered in ADR 0021 for the profile
+  and the bubbles; postponed to slice 11d2 for the steps and the hobbies.
 - `POINT OUVERT`: the violation of a duplicate bubble does not say which one
-  it is.
-- `POINT OUVERT`: no maximum number of bubbles, steps or hobbies.
+  it is. Answered below: not needed by the admin writes.
+- `POINT OUVERT`: no maximum number of bubbles, steps or hobbies. Answered in
+  ADR 0021 for the bubbles, 20 per group; postponed to slice 11d2 for the
+  steps and the hobbies.
 - `POINT OUVERT`: swapping two labels of a group in one transaction may break
-  the `UNIQUE` constraint on the way.
+  the `UNIQUE` constraint on the way. Answered below: not offered.
 - `POINT OUVERT`: the positions have to be renumbered. Their check is written
   three times (`HomeBubble`, `HomeStep`, `HomeHobby`), and could then be
-  shared.
+  shared. Answered in ADR 0021 for the bubbles; the check is shared by the
+  three entities; the renumbering of the steps and the hobbies is postponed
+  to slice 11d2.
 
 Slice 13, PostgreSQL, where nothing of this slice has run yet:
 
@@ -263,3 +268,44 @@ Slice 13, PostgreSQL, where nothing of this slice has run yet:
   text columns in `VARCHAR(2n)`.
 - `POINT OUVERT`: confirm the addition of Flyway, planned by ADR 0006. It would
   then manage the four tables of the home content too.
+
+## Amendment: slice 11d, group 5 (2026-12-30)
+
+Slice 11d adds the admin writes of the profile and of the bubbles. Its
+decisions and limits are in `docs/decisions/0021-admin-home-writes.md`, its
+requirements (R1 to R91) in `docs/slice11d-requirements.md`.
+
+### Decisions
+
+- **The profile gains a full name and a GitHub link.** `full_name` is required
+  and `github_url` optional, with the columns twice as long as their Java
+  limits, as above (R23, R25, R27, R28).
+- **The exception of a refusal is not translated.** It still holds the message
+  of the database. It is caught at the edge of the application, which answers
+  a code and writes one line without message nor stack. Proven on the real
+  output and on the HTTP response, for the profile and the bubbles (R8, R11,
+  R53, R54, R88).
+- **The duplicate bubble is not named.** An admin write sends one label, so
+  the 409 `duplicate_bubble` can only be about that one (R69, R74). In the
+  initial content, the refusal still does not say which bubble it is.
+- **20 bubbles per group**, in the initial content too (R63, R64, R70).
+- **No swap of two labels.** No route changes two labels at once, and the
+  first of two renames is refused as a duplicate.
+- **The deletion and the order renumber a group** from 0 to n-1 (R78, R80).
+  The check of a position is written once, in `ContentRules.position` (R1).
+- **The strict settings of the reader are shared.** `StrictJson` holds them for
+  the initial content and for the bodies of the admin writes (R13).
+- **Bean Validation is still not added.** The admin writes go through the same
+  entities, so through the same rules.
+
+### Limits
+
+- `CREATE TABLE IF NOT EXISTS` does not add the new columns to a table that
+  already exists. `DEDUIT`: `validate` then refuses to start on a database
+  created before slice 11d. The README says what to do with the file.
+
+### Postponed to slice 11d2
+
+- The writes of the steps and of the main hobbies, with their maximum number,
+  their renumbering and the HTTP answer of a refusal by the database (limit
+  R82 of slice 11b).

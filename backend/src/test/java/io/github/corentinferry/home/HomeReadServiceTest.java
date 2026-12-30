@@ -65,9 +65,10 @@ class HomeReadServiceTest {
 	void givesEveryProfileFieldItsOwnPlace() {
 		profiles.save(ProfileFields.valid().build());
 
-		assertEquals(new Profile(ProfileStatus.SEEKING_JOB, Availability.AVAILABLE_LATER, "From September", "Nantes",
-						"Backend developer", "First line\nSecond line", "someone@example.com",
-						"https://www.linkedin.com/in/someone", "/cv.pdf", "Two weeks at school, two weeks at work"),
+		assertEquals(new Profile("Someone Example", ProfileStatus.SEEKING_JOB, Availability.AVAILABLE_LATER,
+						"From September", "Nantes", "Backend developer", "First line\nSecond line", "someone@example.com",
+						"https://www.linkedin.com/in/someone", "https://github.com/someone", "/cv.pdf",
+						"Two weeks at school, two weeks at work"),
 				service.read().profile());
 	}
 
@@ -77,12 +78,14 @@ class HomeReadServiceTest {
 		profiles.save(ProfileFields.valid().with(fields -> {
 			fields.availabilityNote = null;
 			fields.linkedin = null;
+			fields.githubUrl = null;
 			fields.cvLink = null;
 			fields.workRhythm = null;
 		}).build());
 
-		assertEquals(new Profile(ProfileStatus.SEEKING_JOB, Availability.AVAILABLE_LATER, null, "Nantes",
-						"Backend developer", "First line\nSecond line", "someone@example.com", null, null, null),
+		assertEquals(new Profile("Someone Example", ProfileStatus.SEEKING_JOB, Availability.AVAILABLE_LATER, null,
+						"Nantes", "Backend developer", "First line\nSecond line", "someone@example.com", null, null, null,
+						null),
 				service.read().profile());
 	}
 

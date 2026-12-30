@@ -4,6 +4,7 @@ import java.sql.SQLException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -19,6 +20,7 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase.Replace;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -41,6 +43,10 @@ class HomeProfileSchemaTest {
 	private static final String CHECK_VIOLATION = "23513";
 	private static final String NOT_NULL_VIOLATION = "23502";
 	private static final String UNIQUE_VIOLATION = "23505";
+
+	private static final Set<String> COLUMNS = Set.of(
+			"id", "full_name", "status", "availability", "availability_note", "location", "title",
+			"presentation", "email", "linkedin_url", "github_url", "cv_link", "work_rhythm");
 
 	private final JdbcTemplate jdbcTemplate;
 
@@ -143,6 +149,7 @@ class HomeProfileSchemaTest {
 	private static Map<String, Object> validRow() {
 		Map<String, Object> row = new LinkedHashMap<>();
 		row.put("id", 1);
+		row.put("full_name", "Someone Example");
 		row.put("status", "SEEKING_JOB");
 		row.put("availability", "AVAILABLE_LATER");
 		row.put("availability_note", "From September");
@@ -151,6 +158,7 @@ class HomeProfileSchemaTest {
 		row.put("presentation", "First line\nSecond line");
 		row.put("email", "someone@example.com");
 		row.put("linkedin_url", "https://www.linkedin.com/in/someone");
+		row.put("github_url", "https://github.com/someone");
 		row.put("cv_link", "/cv.pdf");
 		row.put("work_rhythm", "Two weeks at school, two weeks at work");
 		return row;
@@ -165,11 +173,20 @@ class HomeProfileSchemaTest {
 		return row;
 	}
 
+	/**
+	 * A named parameter without a value is refused, but a value without a
+	 * parameter would be ignored: hence the check of the column names.
+	 */
 	private void insert(Map<String, Object> row) {
-		String columns = String.join(", ", row.keySet());
-		String placeholders = String.join(", ", row.keySet().stream().map(column -> "?").toList());
-		jdbcTemplate.update("INSERT INTO home_profile (" + columns + ") VALUES (" + placeholders + ")",
-				row.values().toArray());
+		if (!COLUMNS.containsAll(row.keySet())) {
+			throw new IllegalArgumentException("unknown column in " + row.keySet());
+		}
+		new NamedParameterJdbcTemplate(jdbcTemplate).update(
+				"INSERT INTO home_profile (id, full_name, status, availability, availability_note, location,"
+						+ " title, presentation, email, linkedin_url, github_url, cv_link, work_rhythm)"
+						+ " VALUES (:id, :full_name, :status, :availability, :availability_note, :location,"
+						+ " :title, :presentation, :email, :linkedin_url, :github_url, :cv_link, :work_rhythm)",
+				row);
 	}
 
 	private static void assertAccepted(Executable insert) {

@@ -11,8 +11,9 @@ import java.util.Map;
 record HomeSeedFile(Profile profile, Map<BubbleGroup, List<String>> bubbles, List<Step> steps,
 		List<Hobby> mainHobbies) {
 
-	record Profile(ProfileStatus status, Availability availability, String availabilityNote, String location,
-			String title, String presentation, String email, String linkedin, String cvLink, String workRhythm) {
+	record Profile(String fullName, ProfileStatus status, Availability availability, String availabilityNote,
+			String location, String title, String presentation, String email, String linkedin, String githubUrl,
+			String cvLink, String workRhythm) {
 	}
 
 	record Step(StepType type, String title, String place, String detail, Integer startYear, Integer startMonth,

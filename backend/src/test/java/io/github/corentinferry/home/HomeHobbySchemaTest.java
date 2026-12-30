@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -18,6 +19,7 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase.Replace;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -41,6 +43,9 @@ class HomeHobbySchemaTest {
 	private static final String NOT_NULL_VIOLATION = "23502";
 	private static final String UNIQUE_VIOLATION = "23505";
 	private static final String SMILE = "😀";
+
+	private static final Set<String> COLUMNS = Set.of(
+			"id", "title", "description", "position");
 
 	private final JdbcTemplate jdbcTemplate;
 
@@ -119,11 +124,22 @@ class HomeHobbySchemaTest {
 		assertEquals(expected, outcomes, () -> "refusals: " + refusals);
 	}
 
+	/**
+	 * A named parameter without a value is refused, but a value without a
+	 * parameter would be ignored: hence the check of the column names. The
+	 * presence of the id chooses the statement, never its value: an absent id is
+	 * generated, a null one is sent to the database.
+	 */
 	private void insert(Map<String, Object> row) {
-		String columns = String.join(", ", row.keySet());
-		String placeholders = String.join(", ", row.keySet().stream().map(column -> "?").toList());
-		jdbcTemplate.update("INSERT INTO home_hobby (" + columns + ") VALUES (" + placeholders + ")",
-				row.values().toArray());
+		if (!COLUMNS.containsAll(row.keySet())) {
+			throw new IllegalArgumentException("unknown column in " + row.keySet());
+		}
+		String sql = row.containsKey("id")
+				? "INSERT INTO home_hobby (id, title, description, position)"
+						+ " VALUES (:id, :title, :description, :position)"
+				: "INSERT INTO home_hobby (title, description, position)"
+						+ " VALUES (:title, :description, :position)";
+		new NamedParameterJdbcTemplate(jdbcTemplate).update(sql, row);
 	}
 
 	private static String sqlStateOf(DataAccessException refused) {

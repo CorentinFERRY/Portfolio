@@ -1,6 +1,6 @@
 {
   "profile": {
-    "status": "EMPLOYED",
+    "status": "EMPLOYED", "fullName": "Fake full name", "githubUrl": "https://github.com/fake-user",
     "availability": "AVAILABLE_LATER",
     "availabilityNote": "Fake availability note",
     "location": "Fake location",

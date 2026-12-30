@@ -81,7 +81,7 @@ public class HomeStep {
 			throw new ContentRuleViolation("step.endYear", ContentRule.MISSING);
 		}
 		requireEndNotBeforeStart(startYear, startMonth, endYear, endMonth);
-		this.position = inRange("step.position", position, 0, Integer.MAX_VALUE);
+		this.position = ContentRules.position("step.position", position);
 	}
 
 	/** Both bounds are included; {@code null} means absent and is returned as is. */

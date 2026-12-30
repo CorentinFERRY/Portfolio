@@ -26,7 +26,9 @@ public enum ContentRule {
 	EMAIL,
 	OUT_OF_RANGE,
 	DUPLICATE,
-	END_BEFORE_START;
+	END_BEFORE_START,
+	GITHUB_HOST,
+	GITHUB_PATH;
 
 	public String code() {
 		return name().toLowerCase(Locale.ROOT);

@@ -50,8 +50,8 @@ class HomeSeederOutputTest {
 	@Test
 	void logsThatTheContentIsAlreadyPresent(CapturedOutput output) {
 		SeedStartup database = new SeedStartup("home-seeder-output-present");
-		database.prepare("INSERT INTO home_profile (id, status, availability, location, title, presentation, email)"
-				+ " VALUES (1, 'EMPLOYED', 'UNAVAILABLE', 'Kept', 'Kept', 'Kept', 'kept@example.com')");
+		database.prepare("INSERT INTO home_profile (id, status, availability, location, title, presentation, email,"
+				+ " full_name) VALUES (1, 'EMPLOYED', 'UNAVAILABLE', 'Kept', 'Kept', 'Kept', 'kept@example.com', 'Kept')");
 
 		String outcome = database.start(SeedStartup.FILLING, SeedStartup.FAKE_FILE);
 

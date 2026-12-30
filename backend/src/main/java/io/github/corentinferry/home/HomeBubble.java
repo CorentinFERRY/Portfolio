@@ -52,10 +52,23 @@ public class HomeBubble {
 		this.group = ContentRules.required("bubble.group", group);
 		this.label = ContentRules.requiredLine("bubble.label", label, MAX_LABEL);
 		this.labelKey = keyOf(this.label);
-		if (position < 0) {
-			throw new ContentRuleViolation("bubble.position", ContentRule.OUT_OF_RANGE);
-		}
-		this.position = position;
+		this.position = ContentRules.position("bubble.position", position);
+	}
+
+	/**
+	 * Replaces the label and its key, all or nothing: a refused label leaves the
+	 * bubble as it was. The id, the group and the position never change here.
+	 */
+	public void rename(String label) {
+		HomeBubble candidate = new HomeBubble(group, label, position);
+		this.label = candidate.label;
+		this.labelKey = candidate.labelKey;
+	}
+
+	/** Moves the bubble within its group; a refused position leaves it as it was. */
+	public void moveTo(int position) {
+		HomeBubble candidate = new HomeBubble(group, label, position);
+		this.position = candidate.position;
 	}
 
 	/**
