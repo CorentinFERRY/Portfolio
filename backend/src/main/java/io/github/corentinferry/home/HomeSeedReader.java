@@ -83,6 +83,9 @@ public class HomeSeedReader {
 	}
 
 	private static List<HomeStep> steps(List<HomeSeedFile.Step> steps) {
+		if (!HomeSteps.fitsInTimeline(steps.size())) {
+			throw refusal("steps: limit_reached");
+		}
 		return entities("steps", withoutNull("steps", steps),
 				(step, position) -> new HomeStep(step.type(), step.title(), step.place(), step.detail(),
 						step.startYear(), step.startMonth(), step.endYear(), step.endMonth(), position));
