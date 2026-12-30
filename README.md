@@ -145,7 +145,15 @@ To start again from an empty database, stop the backend, then delete
 `backend/data/portfolio.mv.db`. **This also erases the selection of published
 repositories.**
 
-In that file, the e-mail `contact@example.com` is the only provisional value:
+A database created before slice 11d has no `full_name` column in
+`home_profile`, and `schema.sql` never changes a table that already exists. The
+backend should then refuse to start, since Hibernate validates the columns
+(deduced from the configuration, not run). Stop the backend, then move
+`backend/data/portfolio.mv.db` out of `backend/data/` instead of deleting it:
+the file still holds the selection of published repositories and the old
+content. The next start creates a new database.
+
+In the initial content file, the e-mail `contact@example.com` is the only provisional value:
 it must be replaced from the dashboard before the site goes live. `workRhythm`
 is absent on purpose: it is optional, and stays empty until it is filled from
 the dashboard. The dashboard cannot edit the home content yet (slice 11e).
@@ -161,6 +169,7 @@ the dashboard. The dashboard cannot edit the home content yet (slice 11e).
   ```json
   {
     "profile": {
+      "fullName": "Someone Example",
       "status": "SEEKING_JOB",
       "availability": "AVAILABLE_LATER",
       "availabilityNote": null,
@@ -169,6 +178,7 @@ the dashboard. The dashboard cannot edit the home content yet (slice 11e).
       "presentation": "First line\nSecond line",
       "email": "someone@example.com",
       "linkedin": null,
+      "githubUrl": "https://github.com/someone",
       "cvLink": "/cv.pdf",
       "workRhythm": null
     },
@@ -197,7 +207,8 @@ the dashboard. The dashboard cannot edit the home content yet (slice 11e).
 
 Any other method on this path answers 403. The texts are returned as they
 are stored, never escaped: the page must render them escaped. Decisions and
-limits are in `docs/decisions/0020-public-home-read.md`.
+limits are in `docs/decisions/0020-public-home-read.md`. The admin routes that
+change this content are in "Admin home routes" below.
 
 ## Git workflow
 
@@ -425,18 +436,19 @@ Routes, under `/api/admin`, where a repository is identified by its GitHub id:
 
 A change of the selection shows on the next `GET /api/projects`. Without a
 valid session cookie, an admin route answers 401 `{"error":"unauthorized"}`;
-a `PUT` or `DELETE` without the CSRF token answers 403, since the CSRF check
-runs first.
+a `POST`, `PUT` or `DELETE` without the CSRF token answers 403, since the CSRF
+check runs first.
 
-`/api/admin/**` requires the session cookie, and its `PUT` and `DELETE`
-routes also require the CSRF token. On `/api/admin/**` and `/api/auth/**`, a
+`/api/admin/**` requires the session cookie, and its `POST`, `PUT` and
+`DELETE` routes also require the CSRF token. On `/api/admin/**` and `/api/auth/**`, a
 request from another origin is refused, even from an origin of the CORS allow
 list. Two cookies, both `Secure`, `SameSite=Strict`, `Path=/` and without
 `Domain`, as the `__Host-` prefix requires:
 - `__Host-portfolio_auth`: the signed session token, `HttpOnly`, with a
   `Max-Age` equal to the session lifetime
 - `__Host-XSRF-TOKEN`: the CSRF token, readable by the frontend, which sends
-  it back in the `X-XSRF-TOKEN` header
+  it back in the `X-XSRF-TOKEN` header. The answer to an authenticated request
+  clears it, even for a `GET`: call `GET /api/auth/csrf` just before each write
 
 Login attempts are limited by a fixed window that starts at the first counted
 failure. Once the limit is reached, every login attempt, even with the right
@@ -455,6 +467,43 @@ the client sent reaches the logs or the answer
 (`docs/decisions/0014-invalid-request-handling.md`).
 
 Never commit `.env` files. Tokens must never appear in frontend, logs, API responses, tests or Git history.
+
+### Admin home routes
+
+The admin reads and changes the content of the home page under
+`/api/admin/home`, with the session cookie and the CSRF token described above.
+The steps and the main hobbies can be read, not changed yet.
+
+- `GET /api/admin/home`: 200 with the content of `GET /api/home`, plus the
+  `id` of each bubble, step and main hobby. A group holds
+  `"bubbles": [{"id": 1, "label": "Git"}]` instead of `labels`
+- `PUT /api/admin/home/profile`: replaces the whole profile, with the 12 keys
+  of the public one; 204. An optional value left out is cleared
+- `POST /api/admin/home/bubbles`: `{"group":"TOOL","label":"Docker"}`; 201
+  with `{"id","label"}`. The bubble goes to the end of its group
+- `PUT /api/admin/home/bubbles/{id}`: `{"label":"Docker"}`; 204
+- `DELETE /api/admin/home/bubbles/{id}`: 204
+- `PUT /api/admin/home/bubbles/groups/{group}/order`: `{"ids":[3,1,2]}`, all the
+  ids of the group in their new order; 204
+
+A group holds 20 bubbles at most. The groups are `QUALITY`, `OTHER_HOBBY`,
+`LANGUAGE`, `FRAMEWORK` and `TOOL`.
+
+A refused write changes nothing, and answers a code, never the value that was
+sent:
+
+| Status | Body | Cause |
+| --- | --- | --- |
+| 400 | `{"error":"invalid_request"}` | unusable body, id, group or list of ids; an unknown field is refused |
+| 400 | `{"error":"invalid_content","field":"profile.githubUrl","rule":"github_path"}` | a broken content rule, with its field and its code |
+| 404 | `{"error":"bubble_not_found"}` | no bubble has this id |
+| 409 | `{"error":"duplicate_bubble"}` | the label is already in the group, whatever its case |
+| 409 | `{"error":"limit_reached"}` | the group already holds 20 bubbles |
+| 409 | `{"error":"stale_order"}` | the list is not exactly the bubbles of the group: read it again |
+| 500 | `{"error":"internal_error"}` | failure of the database |
+| 503 | `{"error":"profile_unavailable"}` | no profile yet, for the `GET` too; a `PUT` never creates it |
+
+Decisions and limits are in `docs/decisions/0021-admin-home-writes.md`.
 
 ## GitHub client cache
 
