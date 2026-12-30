@@ -83,12 +83,18 @@ public class HomeSeedReader {
 	}
 
 	private static List<HomeStep> steps(List<HomeSeedFile.Step> steps) {
+		if (!HomeSteps.fitsInTimeline(steps.size())) {
+			throw refusal("steps: limit_reached");
+		}
 		return entities("steps", withoutNull("steps", steps),
 				(step, position) -> new HomeStep(step.type(), step.title(), step.place(), step.detail(),
 						step.startYear(), step.startMonth(), step.endYear(), step.endMonth(), position));
 	}
 
 	private static List<HomeHobby> hobbies(List<HomeSeedFile.Hobby> hobbies) {
+		if (!HomeHobbies.fitsInList(hobbies.size())) {
+			throw refusal("mainHobbies: limit_reached");
+		}
 		return entities("mainHobbies", withoutNull("mainHobbies", hobbies),
 				(hobby, position) -> new HomeHobby(hobby.title(), hobby.description(), position));
 	}

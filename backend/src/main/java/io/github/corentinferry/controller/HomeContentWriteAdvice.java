@@ -1,10 +1,12 @@
 package io.github.corentinferry.controller;
 
-import io.github.corentinferry.home.BubbleLimitException;
 import io.github.corentinferry.home.BubbleNotFoundException;
+import io.github.corentinferry.home.ContentLimitException;
 import io.github.corentinferry.home.ContentRuleViolation;
 import io.github.corentinferry.home.DuplicateBubbleException;
-import io.github.corentinferry.home.StaleBubbleOrderException;
+import io.github.corentinferry.home.HobbyNotFoundException;
+import io.github.corentinferry.home.StaleOrderException;
+import io.github.corentinferry.home.StepNotFoundException;
 import jakarta.persistence.PersistenceException;
 import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
@@ -29,9 +31,10 @@ import java.util.Locale;
  *
  * <ul>
  * <li>A content rule: 400 with the field and the rule of the violation.</li>
- * <li>An id that no bubble has: 404.</li>
- * <li>A bubble already in its group, a group already full, or an order made
- * from an outdated group: 409.</li>
+ * <li>An id that no bubble, no step or no main hobby has: 404.</li>
+ * <li>A bubble already in its group, a group of bubbles, a timeline or a list
+ * of main hobbies already full, or an order made from an outdated group of
+ * bubbles, an outdated timeline or an outdated list of main hobbies: 409.</li>
  * <li>The unique constraint of the bubbles: 409. It is recognised by its name
  * only: a primary key has the same SQLState and the same kind.</li>
  * <li>Any other failure of the database: 500, with one ERROR line naming the
@@ -45,6 +48,8 @@ public class HomeContentWriteAdvice {
 	private static final Logger LOGGER = LoggerFactory.getLogger(HomeContentWriteAdvice.class);
 	private static final String DUPLICATE_BUBBLE_CONSTRAINT = "uq_home_bubble_group_label_key";
 	private static final ErrorBody BUBBLE_NOT_FOUND = new ErrorBody("bubble_not_found");
+	private static final ErrorBody STEP_NOT_FOUND = new ErrorBody("step_not_found");
+	private static final ErrorBody HOBBY_NOT_FOUND = new ErrorBody("hobby_not_found");
 	private static final ErrorBody DUPLICATE_BUBBLE = new ErrorBody("duplicate_bubble");
 	private static final ErrorBody LIMIT_REACHED = new ErrorBody("limit_reached");
 	private static final ErrorBody STALE_ORDER = new ErrorBody("stale_order");
@@ -62,19 +67,31 @@ public class HomeContentWriteAdvice {
 				.body(BUBBLE_NOT_FOUND);
 	}
 
+	@ExceptionHandler(StepNotFoundException.class)
+	ResponseEntity<ErrorBody> stepNotFound() {
+		return ResponseEntity.status(HttpStatus.NOT_FOUND).contentType(MediaType.APPLICATION_JSON)
+				.body(STEP_NOT_FOUND);
+	}
+
+	@ExceptionHandler(HobbyNotFoundException.class)
+	ResponseEntity<ErrorBody> hobbyNotFound() {
+		return ResponseEntity.status(HttpStatus.NOT_FOUND).contentType(MediaType.APPLICATION_JSON)
+				.body(HOBBY_NOT_FOUND);
+	}
+
 	@ExceptionHandler(DuplicateBubbleException.class)
 	ResponseEntity<ErrorBody> duplicateBubble() {
 		return ResponseEntity.status(HttpStatus.CONFLICT).contentType(MediaType.APPLICATION_JSON)
 				.body(DUPLICATE_BUBBLE);
 	}
 
-	@ExceptionHandler(BubbleLimitException.class)
+	@ExceptionHandler(ContentLimitException.class)
 	ResponseEntity<ErrorBody> limitReached() {
 		return ResponseEntity.status(HttpStatus.CONFLICT).contentType(MediaType.APPLICATION_JSON)
 				.body(LIMIT_REACHED);
 	}
 
-	@ExceptionHandler(StaleBubbleOrderException.class)
+	@ExceptionHandler(StaleOrderException.class)
 	ResponseEntity<ErrorBody> staleOrder() {
 		return ResponseEntity.status(HttpStatus.CONFLICT).contentType(MediaType.APPLICATION_JSON)
 				.body(STALE_ORDER);

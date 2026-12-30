@@ -474,7 +474,7 @@ Never commit `.env` files. Tokens must never appear in frontend, logs, API respo
 
 The admin reads and changes the content of the home page under
 `/api/admin/home`, with the session cookie and the CSRF token described above.
-The steps and the main hobbies can be read, not changed yet.
+The profile, the bubbles, the steps and the main hobbies can all be changed.
 
 - `GET /api/admin/home`: 200 with the content of `GET /api/home`, plus the
   `id` of each bubble, step and main hobby. A group holds
@@ -487,9 +487,34 @@ The steps and the main hobbies can be read, not changed yet.
 - `DELETE /api/admin/home/bubbles/{id}`: 204
 - `PUT /api/admin/home/bubbles/groups/{group}/order`: `{"ids":[3,1,2]}`, all the
   ids of the group in their new order; 204
+- `POST /api/admin/home/steps`: 201 with the `id` and the stored values. The
+  step goes to the end of the timeline. `type` is `EDUCATION` or `EXPERIENCE`;
+  only `type`, `title` and `startYear` are required, and an ongoing step has no
+  end:
 
-A group holds 20 bubbles at most. The groups are `QUALITY`, `OTHER_HOBBY`,
-`LANGUAGE`, `FRAMEWORK` and `TOOL`.
+  ```json
+  {"type": "EXPERIENCE", "title": "Apprentice developer", "place": "Lyon",
+   "detail": "Backend team", "startYear": 2024, "startMonth": 9,
+   "endYear": null, "endMonth": null}
+  ```
+
+- `PUT /api/admin/home/steps/{id}`: replaces the whole step, with the same 8
+  keys; 204. An optional value left out is cleared
+- `DELETE /api/admin/home/steps/{id}`: 204
+- `PUT /api/admin/home/order/steps`: `{"ids":[3,1,2]}`, all the ids of the
+  timeline in their new order; 204
+- `POST /api/admin/home/hobbies`:
+  `{"title":"Reading","description":"Mostly novels"}`; 201 with
+  `{"id","title","description"}`. The main hobby goes to the end of the list
+- `PUT /api/admin/home/hobbies/{id}`: the same 2 keys; 204. Both texts are
+  required: a text left out is refused, never cleared
+- `DELETE /api/admin/home/hobbies/{id}`: 204
+- `PUT /api/admin/home/order/hobbies`: `{"ids":[2,1]}`, all the ids of the main
+  hobbies in their new order; 204
+
+A group holds 20 bubbles at most, the timeline 20 steps, and the list of main
+hobbies 10. The initial content file follows the same limits. The groups are
+`QUALITY`, `OTHER_HOBBY`, `LANGUAGE`, `FRAMEWORK` and `TOOL`.
 
 A refused write changes nothing, and answers a code, never the value that was
 sent:
@@ -499,9 +524,11 @@ sent:
 | 400 | `{"error":"invalid_request"}` | unusable body, id, group or list of ids; an unknown field is refused |
 | 400 | `{"error":"invalid_content","field":"profile.githubUrl","rule":"github_path"}` | a broken content rule, with its field and its code |
 | 404 | `{"error":"bubble_not_found"}` | no bubble has this id |
-| 409 | `{"error":"duplicate_bubble"}` | the label is already in the group, whatever its case |
-| 409 | `{"error":"limit_reached"}` | the group already holds 20 bubbles |
-| 409 | `{"error":"stale_order"}` | the list is not exactly the bubbles of the group: read it again |
+| 404 | `{"error":"step_not_found"}` | no step has this id |
+| 404 | `{"error":"hobby_not_found"}` | no main hobby has this id |
+| 409 | `{"error":"duplicate_bubble"}` | the label is already in the group, whatever its case; steps and main hobbies have no such rule |
+| 409 | `{"error":"limit_reached"}` | the group, the timeline or the list of main hobbies is full |
+| 409 | `{"error":"stale_order"}` | the list is not exactly the stored elements: read them again |
 | 500 | `{"error":"internal_error"}` | failure of the database |
 | 503 | `{"error":"profile_unavailable"}` | no profile yet, for the `GET` too; a `PUT` never creates it |
 

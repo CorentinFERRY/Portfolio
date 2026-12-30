@@ -10,6 +10,7 @@ to the public site since slice 11c (ADR 0020). Slice 11d lets the
 administrator change it: the profile, and the bubbles of the five groups. It
 also adds the full name and the GitHub link to the profile. The steps and the
 main hobbies are read by the admin, but not written yet: that is slice 11d2.
+Done there: see the slice 11d2 amendment below.
 The dashboard comes in slice 11e.
 
 The content is personal, e-mail included. No value of it may reach a log or
@@ -36,6 +37,8 @@ for a write (R55, R89).
 | `PUT /api/admin/home/bubbles/{id}` | `label` | 204 |
 | `DELETE /api/admin/home/bubbles/{id}` | none | 204 |
 | `PUT /api/admin/home/bubbles/groups/{group}/order` | `ids`, all the ids of the group | 204 |
+
+Eight more routes since slice 11d2: see the amendment below.
 
 ### Admin read, with the ids
 
@@ -94,7 +97,8 @@ another bubble would not make that label acceptable.
 - **The four request records of these routes carry `@StrictJsonBody`** and are
   read with the settings of `StrictJson`, shared with the reader of the
   initial content. An unknown field, a repeated key, a number for a text or
-  for an enum are refused, not converted (R13, R15, R47, R86).
+  for an enum are refused, not converted (R13, R15, R47, R86). Six records
+  since slice 11d2: see the amendment below.
 - **The other bodies keep the reading of Spring Boot**, the login among them,
   so what slice 9 proved does not change (R16).
 - It matters for the order: read loosely, an id sent as a text or as a decimal
@@ -116,6 +120,8 @@ a session. Then, by route:
 | `DELETE bubbles/{id}` | invalid id (400), absent profile (503), unknown id (404) |
 | `PUT bubbles/groups/{group}/order` | unusable body, list or group (400), absent profile (503), outdated list (409) |
 
+For the steps and the main hobbies, see the slice 11d2 amendment below.
+
 ### Error codes
 
 | Status | Body | Meaning |
@@ -130,6 +136,9 @@ a session. Then, by route:
 | 409 | `{"error":"stale_order"}` | the list is not exactly the group |
 | 500 | `{"error":"internal_error"}` | any other failure of the database |
 | 503 | `{"error":"profile_unavailable"}` | no profile |
+
+Completed by the slice 11d2 amendment below: two more 404, and `limit_reached`
+and `stale_order` for the steps and the main hobbies too.
 
 `OBSERVE` on 2026-12-23: the 403 for a missing CSRF token holds `timestamp`,
 `status`, `error` and `path` only, neither message, nor stack, nor a value
@@ -159,7 +168,8 @@ of the root cause and its SQLState when there is one. Never the message, the
 stack or the value, since H2 quotes the refused row (R11, R54, R88). A 400, a
 404, a 503 and the 409 `duplicate_bubble` write no line at WARN or ERROR (R11,
 R54, R87). `DEDUIT` from the code for `limit_reached` and `stale_order`: their
-handlers log nothing either, but no test reads the output.
+handlers log nothing either, but no test reads the output. Proven since: see
+the slice 11d2 amendment below.
 
 ### The LinkedIn rule stays as it is
 
@@ -237,11 +247,12 @@ What the LinkedIn rule lets through:
   request: the first rename is a duplicate.
 - `LIMITE`: the curl scenario read its cookies from a file that it did not
   write again after each answer. The exact sequence of a browser, which obeys
-  the clearing of the CSRF cookie, was not run.
+  the clearing of the CSRF cookie, was not run. Run since with curl, see the
+  slice 11d2 amendment below; not yet in a browser.
 
 ## Follow-ups
 
-- Slice 11d2:
+- Slice 11d2 (the three points are done, see the amendment below):
   - the writes of the steps and of the main hobbies, with their maximum
     number and their renumbering;
   - the limit R82 of slice 11b: the exception of a refused step keeps the
@@ -252,7 +263,143 @@ What the LinkedIn rule lets through:
 - Slice 11e: ask for a CSRF token just before each write, with no other
   authenticated request between the two. Another one would clear the cookie,
   and the write would get a 403 (`DEDUIT`). Check the real sequence in a
-  browser.
+  browser. The 403 was observed since with curl, see the slice 11d2 amendment
+  below; the check in a browser remains.
 - Slice 13: check `getConstraintName()` again on PostgreSQL. If the name has
   another form there, a duplicate seen only by the database would answer 500
   instead of 409.
+
+## Amendment: slice 11d2, group 3 (2026-12-30)
+
+Slice 11d2 adds the admin writes of the steps and of the main hobbies. Its
+requirements (R1 to R52) and mutations (MX1 to MX164) are in
+`docs/slice11d2-requirements.md`: in this amendment, the numbers are those of
+that document, unless another slice is named. `OBSERVE` on 2026-12-30 refers
+to the 39 requests sent with curl to the packaged jar, listed there in group 3.
+
+### Routes
+
+All under `/api/admin/home`, with the session cookie and the CSRF token (R28,
+R51).
+
+| Route | Body | Accepted |
+| --- | --- | --- |
+| `POST steps` | `type`, `title`, `place`, `detail`, `startYear`, `startMonth`, `endYear`, `endMonth` | 201, `id` and the 8 normalized values |
+| `PUT steps/{id}` | the same 8 values | 204 |
+| `DELETE steps/{id}` | none | 204 |
+| `PUT order/steps` | `ids`, all the ids of the timeline | 204 |
+| `POST hobbies` | `title`, `description` | 201, `id` and the 2 normalized texts |
+| `PUT hobbies/{id}` | the same 2 texts | 204 |
+| `DELETE hobbies/{id}` | none | 204 |
+| `PUT order/hobbies` | `ids`, all the ids of the main hobbies | 204 |
+
+- **The order is not under the list it changes.** A `DELETE` on `steps/order`
+  would reach the route of one step, with `order` as its id, and be answered
+  400 instead of 405 (MX68). `DEDUIT` for the main hobbies, whose routes have
+  the same form.
+- **A `PUT` replaces every value.** An optional value of a step left out is
+  cleared (R14). A main hobby has none: a text left out is refused with the
+  rule `missing`, neither cleared nor kept (R40).
+
+### The rules above hold for the two lists
+
+- **One write, one table, one transaction.** A write of the steps changes
+  `home_step` only (R24), a write of the main hobbies `home_hobby` only (R48).
+  A deletion and its renumbering are one transaction (R20, R44). So the public
+  read keeps its default isolation, with the limit already accepted above.
+- **Without a profile, every write answers 503 `profile_unavailable`** and
+  creates nothing (R13, R18 and R22 for the steps, R38, R42 and R46 for the
+  main hobbies).
+- **No request holds a position.** A new element goes after the last one (R7,
+  R33); a deletion and an order give the positions 0 to n-1 (R19, R21, R43,
+  R45). The timeline is one list, education and experience mixed.
+- **Strict JSON.** Six request records now carry `@StrictJsonBody`: the
+  profile, the new bubble, the label of a bubble, the step, the main hobby, and
+  one record for the three orders (R25, R49).
+
+### 20 steps, 10 main hobbies
+
+One constant each, in `HomeSteps` and in `HomeHobbies`, used by the creation
+(R12, R37) and by the initial content (R4, R5, R31, R32). An update does not
+apply it, since it adds nothing (R14, R39).
+
+### Order of the refusals and new codes
+
+After the 403 and the 401 of the security filters:
+
+| Route | Order |
+| --- | --- |
+| `POST steps`, `POST hobbies` | unusable body (400), absent profile (503), content (400), limit (409) |
+| `PUT steps/{id}`, `PUT hobbies/{id}` | unusable body or id (400), absent profile (503), unknown id (404), content (400) |
+| `DELETE steps/{id}`, `DELETE hobbies/{id}` | invalid id (400), absent profile (503), unknown id (404) |
+| `PUT order/steps`, `PUT order/hobbies` | unusable body or list (400), absent profile (503), outdated list (409) |
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 404 | `{"error":"step_not_found"}` | no step has this id |
+| 404 | `{"error":"hobby_not_found"}` | no main hobby has this id |
+| 409 | `{"error":"limit_reached"}` | also: 20 steps, or 10 main hobbies, are already there |
+| 409 | `{"error":"stale_order"}` | also: the list is not exactly the timeline, or the main hobbies |
+
+### A move checks the position only
+
+`HomeStep.moveTo` and `HomeHobby.moveTo` do not check the other values again,
+unlike `HomeBubble.moveTo`. The schema accepts a step that ends before it
+starts, and a title that is empty or too long for Java. Checked again, one such
+row would block every deletion and every order of its list (MX11, MX93).
+
+### No duplicate rule
+
+Two identical steps, or two identical main hobbies, are accepted, on the
+creation (R11, R36) and on the update (R14, R39). The same job can be held
+twice, and nothing in the schema tells two such rows apart.
+
+### What this slice proves
+
+- **A step that ends before it starts** is refused on the HTTP answer, by the
+  `POST` (R10) and by the `PUT` (R16): 400 `invalid_content`, rule
+  `end_before_start`, on `step.endYear`, or on `step.endMonth` when the years
+  are equal. The constructor of `HomeStep` is the only defence (MX22, MX37).
+- **The limits R82 and R98 of slice 11b are closed**: a step (R27) or a main
+  hobby (R50) refused by the database with `22001` gives exactly 500
+  `internal_error` and one ERROR line. The title is in the exception, in
+  neither the answer nor the output.
+- **`limit_reached` and `stale_order` write no line at WARN or ERROR.** Both
+  are proven for the steps, each handler by its own mutation (R26, MX81, MX82),
+  and `stale_order` for the main hobbies too (R50, MX153). `DEDUIT` for the
+  other uses, which go through the same two handlers.
+
+### The CSRF token, as a browser would handle it
+
+`OBSERVE` on 2026-12-30, with a cookie file that curl read and wrote again at
+each request:
+
+1. `GET /api/auth/csrf`: a token is in the file;
+2. `GET /api/admin/home`, authenticated: 200, and the cookie is cleared;
+3. `POST hobbies`, so without a token: 403, with a new CSRF cookie;
+4. `GET /api/auth/csrf`: 204, and the token of the 403 is kept;
+5. the same `POST`: 201.
+
+- So a token must be asked for just before each write, with no other
+  authenticated request between the two. The cause in Spring Security, given
+  above, stays `DEDUIT`.
+- The body of the 403 is the one described above, on a step route and on two
+  main hobby routes: `timestamp`, `status`, `error` and `path` only.
+- `LIMITE`: curl only imitates the clearing of the cookie. The check in a real
+  browser remains to be done in slice 11e.
+
+### Limits
+
+`LIMITE`, `DEDUIT`, not tested, for two requests at the same time, as for the
+bubbles:
+
+- two `DELETE` of the same element can give a 500 for one of them, instead of a
+  404;
+- two `POST` can exceed 20 steps or 10 main hobbies, and give two elements the
+  same position;
+- an order can write back the old values of an element updated in the meantime.
+
+### Follow-ups
+
+- Slice 11e: a new step goes to the end of the timeline, so the dashboard must
+  let the administrator move it up at once.

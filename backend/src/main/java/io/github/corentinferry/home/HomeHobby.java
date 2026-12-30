@@ -18,7 +18,7 @@ import jakarta.persistence.Table;
  */
 @Entity
 @Table(name = "home_hobby")
-public class HomeHobby {
+public class HomeHobby implements OrderedElement {
 
 	private static final int MAX_TITLE = 80;
 	private static final int MAX_DESCRIPTION = 1000;
@@ -43,6 +43,26 @@ public class HomeHobby {
 	public HomeHobby(String title, String description, int position) {
 		this.title = ContentRules.requiredLine("hobby.title", title, MAX_TITLE);
 		this.description = ContentRules.requiredText("hobby.description", description, MAX_DESCRIPTION);
+		this.position = ContentRules.position("hobby.position", position);
+	}
+
+	/**
+	 * Replaces both texts, all or nothing: a refused value leaves the hobby as it
+	 * was. The id and the position never change here.
+	 */
+	public void update(String title, String description) {
+		HomeHobby candidate = new HomeHobby(title, description, position);
+		this.title = candidate.title;
+		this.description = candidate.description;
+	}
+
+	/**
+	 * Moves the hobby in its list; a refused position leaves it as it was. Like
+	 * {@link HomeStep#moveTo}, it does not check the other values again: the
+	 * schema accepts a title that is empty or too long for the constructor, and
+	 * a hobby stored with one must not block the renumbering of all the others.
+	 */
+	public void moveTo(int position) {
 		this.position = ContentRules.position("hobby.position", position);
 	}
 

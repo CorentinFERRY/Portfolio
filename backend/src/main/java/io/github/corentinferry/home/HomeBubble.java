@@ -23,7 +23,7 @@ import jakarta.persistence.Table;
  */
 @Entity
 @Table(name = "home_bubble")
-public class HomeBubble {
+public class HomeBubble implements OrderedElement {
 
 	private static final int MAX_LABEL = 40;
 
