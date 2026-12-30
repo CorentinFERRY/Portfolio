@@ -49,7 +49,7 @@ public class AdminHomeBubbleController {
 
 	@PutMapping("/api/admin/home/bubbles/groups/{group}/order")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	public void orderBubbles(@PathVariable String group, @RequestBody AdminBubbleOrderRequest request) {
+	public void orderBubbles(@PathVariable String group, @RequestBody AdminOrderRequest request) {
 		homeContentWriteService.orderBubbles(HomePathVariables.group(group), request.ids());
 	}
 }

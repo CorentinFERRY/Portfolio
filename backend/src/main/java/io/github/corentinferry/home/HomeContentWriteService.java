@@ -1,10 +1,7 @@
 package io.github.corentinferry.home;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,8 +43,7 @@ public class HomeContentWriteService {
 	/**
 	 * Adds a bubble at the end of its group, and returns it as it is stored.
 	 * The refusals come in a fixed order: the absent profile, the content
-	 * rules, the duplicate, then the limit. The end is after the last
-	 * position, not at the number of bubbles, since a group may have gaps.
+	 * rules, the duplicate, then the limit.
 	 */
 	@Transactional
 	public AdminHomeResponse.Bubble createBubble(BubbleGroup group, String label) {
@@ -60,9 +56,9 @@ public class HomeContentWriteService {
 			throw new DuplicateBubbleException();
 		}
 		if (!HomeBubbles.fitsInGroup(present.size() + 1)) {
-			throw new BubbleLimitException();
+			throw new ContentLimitException();
 		}
-		bubble.moveTo(present.isEmpty() ? 0 : present.getLast().position() + 1);
+		bubble.moveTo(DisplayOrder.afterLast(present));
 		HomeBubble saved = bubbles.save(bubble);
 		return new AdminHomeResponse.Bubble(saved.id(), saved.label());
 	}
@@ -100,12 +96,9 @@ public class HomeContentWriteService {
 	public void deleteBubble(long id) {
 		requireProfile();
 		HomeBubble bubble = bubbles.findById(id).orElseThrow(BubbleNotFoundException::new);
-		List<HomeBubble> remaining = new ArrayList<>(bubbles.findAllByGroupOrderByPositionAscIdAsc(bubble.group()));
-		remaining.removeIf(other -> other.id().equals(bubble.id()));
+		List<HomeBubble> present = bubbles.findAllByGroupOrderByPositionAscIdAsc(bubble.group());
 		bubbles.delete(bubble);
-		for (int position = 0; position < remaining.size(); position++) {
-			remaining.get(position).moveTo(position);
-		}
+		DisplayOrder.closeRanksWithout(present, id);
 	}
 
 	/**
@@ -117,16 +110,7 @@ public class HomeContentWriteService {
 	@Transactional
 	public void orderBubbles(BubbleGroup group, List<Long> ids) {
 		requireProfile();
-		Map<Long, HomeBubble> byId = new HashMap<>();
-		for (HomeBubble bubble : bubbles.findAllByGroupOrderByPositionAscIdAsc(group)) {
-			byId.put(bubble.id(), bubble);
-		}
-		if (!Set.copyOf(ids).equals(byId.keySet())) {
-			throw new StaleBubbleOrderException();
-		}
-		for (int position = 0; position < ids.size(); position++) {
-			byId.get(ids.get(position)).moveTo(position);
-		}
+		DisplayOrder.apply(bubbles.findAllByGroupOrderByPositionAscIdAsc(group), ids);
 	}
 
 	/** Checked before the content rules, so that an absent profile is answered first. */

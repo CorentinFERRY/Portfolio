@@ -177,7 +177,7 @@ class AdminBubbleLeakTest {
 				new Refusal("id", "PUT", BUBBLES + "/" + WITNESS, "{\"label\":\"Docker\"}",
 						AdminBubbleLabelRequest.class, "accepted", INVALID_REQUEST, false),
 				new Refusal("group", "PUT", BUBBLES + "/groups/" + WITNESS + "/order",
-						"{\"ids\":[9000000102,9000000103]}", AdminBubbleOrderRequest.class, "accepted", INVALID_REQUEST,
+						"{\"ids\":[9000000102,9000000103]}", AdminOrderRequest.class, "accepted", INVALID_REQUEST,
 						false),
 				new Refusal("unknown id", "PUT", BUBBLES + "/9000000999", LABEL_WITNESS, AdminBubbleLabelRequest.class,
 						"accepted", "404 | application/json | {\"error\":\"bubble_not_found\"}", false),

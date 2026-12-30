@@ -1,10 +1,10 @@
 package io.github.corentinferry.controller;
 
-import io.github.corentinferry.home.BubbleLimitException;
 import io.github.corentinferry.home.BubbleNotFoundException;
+import io.github.corentinferry.home.ContentLimitException;
 import io.github.corentinferry.home.ContentRuleViolation;
 import io.github.corentinferry.home.DuplicateBubbleException;
-import io.github.corentinferry.home.StaleBubbleOrderException;
+import io.github.corentinferry.home.StaleOrderException;
 import jakarta.persistence.PersistenceException;
 import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
@@ -68,13 +68,13 @@ public class HomeContentWriteAdvice {
 				.body(DUPLICATE_BUBBLE);
 	}
 
-	@ExceptionHandler(BubbleLimitException.class)
+	@ExceptionHandler(ContentLimitException.class)
 	ResponseEntity<ErrorBody> limitReached() {
 		return ResponseEntity.status(HttpStatus.CONFLICT).contentType(MediaType.APPLICATION_JSON)
 				.body(LIMIT_REACHED);
 	}
 
-	@ExceptionHandler(StaleBubbleOrderException.class)
+	@ExceptionHandler(StaleOrderException.class)
 	ResponseEntity<ErrorBody> staleOrder() {
 		return ResponseEntity.status(HttpStatus.CONFLICT).contentType(MediaType.APPLICATION_JSON)
 				.body(STALE_ORDER);
